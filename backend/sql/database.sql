@@ -1,0 +1,502 @@
+-- Database: bimbel_anak_hebat
+-- Rumah Belajar Anak Hebat (AHE) - Sistem Manajemen Bimbel
+
+CREATE DATABASE IF NOT EXISTS `bimbel_anak_hebat`
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE `bimbel_anak_hebat`;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS `log_aktivitas`;
+DROP TABLE IF EXISTS `pengaturan_sistem`;
+DROP TABLE IF EXISTS `transaksi_modul`;
+DROP TABLE IF EXISTS `modul`;
+DROP TABLE IF EXISTS `aset_modal`;
+DROP TABLE IF EXISTS `target_bulanan`;
+DROP TABLE IF EXISTS `register_gaji`;
+DROP TABLE IF EXISTS `komponen_gaji`;
+DROP TABLE IF EXISTS `pengeluaran_unit`;
+DROP TABLE IF EXISTS `pembayaran`;
+DROP TABLE IF EXISTS `laporan_perkembangan`;
+DROP TABLE IF EXISTS `absensi_siswa`;
+DROP TABLE IF EXISTS `monitor_harian`;
+DROP TABLE IF EXISTS `hari_libur`;
+DROP TABLE IF EXISTS `pengajuan_izin`;
+DROP TABLE IF EXISTS `absensi_guru`;
+DROP TABLE IF EXISTS `jadwal_siswa`;
+DROP TABLE IF EXISTS `siswa`;
+DROP TABLE IF EXISTS `kelas`;
+DROP TABLE IF EXISTS `program`;
+DROP TABLE IF EXISTS `karyawan_guru`;
+DROP TABLE IF EXISTS `users`;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- 1. Tabel Users (Owner, Admin, Guru, Ortu)
+CREATE TABLE `users` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `nama` VARCHAR(120) NOT NULL,
+  `username` VARCHAR(60) NOT NULL UNIQUE,
+  `email` VARCHAR(120) NULL,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `role` ENUM('owner', 'admin', 'guru', 'ortu') NOT NULL DEFAULT 'ortu',
+  `no_hp` VARCHAR(25) NULL,
+  `foto` VARCHAR(255) NULL,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2. Tabel Karyawan / Guru
+CREATE TABLE `karyawan_guru` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `user_id` INT NULL,
+  `nip` VARCHAR(40) NOT NULL UNIQUE,
+  `nama` VARCHAR(120) NOT NULL,
+  `jabatan` VARCHAR(80) NOT NULL DEFAULT 'Guru Pengajar',
+  `no_hp` VARCHAR(25) NULL,
+  `alamat` TEXT NULL,
+  `skema_gaji` ENUM('harian', 'per_pertemuan') NOT NULL DEFAULT 'per_pertemuan',
+  `tarif_gaji` DECIMAL(12,2) NOT NULL DEFAULT 35000.00,
+  `tanggal_gabung` DATE NULL,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. Tabel Program / Mata Pelajaran & Master Biaya
+CREATE TABLE `program` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `kode` VARCHAR(30) NOT NULL UNIQUE,
+  `nama_program` VARCHAR(120) NOT NULL,
+  `kategori` ENUM('baca', 'bimbel') NOT NULL DEFAULT 'baca',
+  `kapasitas_default` INT NOT NULL DEFAULT 5,
+  `biaya_daftar` DECIMAL(12,2) NOT NULL DEFAULT 150000.00,
+  `biaya_spp` DECIMAL(12,2) NOT NULL DEFAULT 250000.00,
+  `deskripsi` TEXT NULL,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 4. Tabel Kelas (Kapasitas maksimal: Baca = 5, Bimbel = 8)
+CREATE TABLE `kelas` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `nama_kelas` VARCHAR(100) NOT NULL,
+  `program_id` INT NOT NULL,
+  `guru_id` INT NULL,
+  `kategori` ENUM('baca', 'bimbel') NOT NULL DEFAULT 'baca',
+  `kapasitas_maksimal` INT NOT NULL DEFAULT 5,
+  `hari` VARCHAR(80) NOT NULL,
+  `jam_mulai` TIME NOT NULL,
+  `jam_selesai` TIME NOT NULL,
+  `ruangan` VARCHAR(50) NULL DEFAULT 'Ruang A',
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`program_id`) REFERENCES `program`(`id`) ON DELETE RESTRICT,
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Tabel Siswa
+CREATE TABLE `siswa` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `nis` VARCHAR(40) NOT NULL UNIQUE,
+  `nama_siswa` VARCHAR(120) NOT NULL,
+  `nama_panggilan` VARCHAR(60) NULL,
+  `tanggal_lahir` DATE NULL,
+  `jenis_kelamin` ENUM('L', 'P') NOT NULL DEFAULT 'L',
+  `program_id` INT NOT NULL,
+  `kelas_id` INT NULL,
+  `ortu_user_id` INT NULL,
+  `nama_ortu` VARCHAR(120) NOT NULL,
+  `no_hp_ortu` VARCHAR(25) NOT NULL,
+  `alamat` TEXT NULL,
+  `tanggal_mulai` DATE NOT NULL,
+  `tanggal_jatuh_tempo` TINYINT NOT NULL DEFAULT 10,
+  `spp_nominal` DECIMAL(12,2) NOT NULL DEFAULT 250000.00,
+  `foto` VARCHAR(255) NULL,
+  `status` ENUM('aktif', 'nonaktif', 'cuti', 'lulus') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`program_id`) REFERENCES `program`(`id`) ON DELETE RESTRICT,
+  FOREIGN KEY (`kelas_id`) REFERENCES `kelas`(`id`) ON DELETE SET NULL,
+  FOREIGN KEY (`ortu_user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. Tabel Jadwal Siswa
+CREATE TABLE `jadwal_siswa` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `siswa_id` INT NOT NULL,
+  `kelas_id` INT NOT NULL,
+  `hari` VARCHAR(50) NOT NULL,
+  `jam_mulai` TIME NOT NULL,
+  `jam_selesai` TIME NOT NULL,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_siswa_kelas` (`siswa_id`, `kelas_id`),
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`kelas_id`) REFERENCES `kelas`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7. Tabel Absensi & Kedisiplinan Guru (GPS Radius Real-Time)
+CREATE TABLE `absensi_guru` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `guru_id` INT NOT NULL,
+  `tanggal` DATE NOT NULL,
+  `jam_datang` DATETIME NULL,
+  `lat_datang` DECIMAL(10,7) NULL,
+  `lng_datang` DECIMAL(10,7) NULL,
+  `jarak_datang_meter` INT NULL,
+  `jam_pulang` DATETIME NULL,
+  `lat_pulang` DECIMAL(10,7) NULL,
+  `lng_pulang` DECIMAL(10,7) NULL,
+  `jarak_pulang_meter` INT NULL,
+  `status_kehadiran` ENUM('hadir', 'izin', 'sakit', 'alfa') NOT NULL DEFAULT 'hadir',
+  `status_kedisiplinan` ENUM('tepat_waktu', 'terlambat') NOT NULL DEFAULT 'tepat_waktu',
+  `menit_terlambat` INT NOT NULL DEFAULT 0,
+  `catatan` TEXT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_guru_tanggal` (`guru_id`, `tanggal`),
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. Tabel Pengajuan Izin Guru
+CREATE TABLE `pengajuan_izin` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `guru_id` INT NOT NULL,
+  `tanggal_mulai` DATE NOT NULL,
+  `tanggal_selesai` DATE NOT NULL,
+  `jenis` ENUM('izin', 'sakit', 'cuti') NOT NULL DEFAULT 'izin',
+  `alasan` TEXT NOT NULL,
+  `status` ENUM('pending', 'disetujui', 'ditolak') NOT NULL DEFAULT 'pending',
+  `disetujui_oleh` INT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 9. Tabel Hari Libur
+CREATE TABLE `hari_libur` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `tanggal` DATE NOT NULL UNIQUE,
+  `keterangan` VARCHAR(200) NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 10. Tabel Monitor Harian (Sesi Mengajar & Materi Hari Ini)
+CREATE TABLE `monitor_harian` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `tanggal` DATE NOT NULL,
+  `kelas_id` INT NOT NULL,
+  `guru_id` INT NOT NULL,
+  `materi_hari_ini` VARCHAR(255) NOT NULL,
+  `catatan_kelas` TEXT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`kelas_id`) REFERENCES `kelas`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. Tabel Absensi Siswa per Sesi Monitor Harian
+CREATE TABLE `absensi_siswa` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `monitor_id` INT NOT NULL,
+  `siswa_id` INT NOT NULL,
+  `tanggal` DATE NOT NULL,
+  `status` ENUM('hadir', 'izin', 'sakit', 'alfa') NOT NULL DEFAULT 'hadir',
+  `materi_individu` VARCHAR(255) NULL,
+  `catatan_guru` TEXT NULL,
+  UNIQUE KEY `uniq_monitor_siswa` (`monitor_id`, `siswa_id`),
+  FOREIGN KEY (`monitor_id`) REFERENCES `monitor_harian`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. Tabel Laporan Perkembangan Siswa (Monthly Report)
+CREATE TABLE `laporan_perkembangan` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `siswa_id` INT NOT NULL,
+  `guru_id` INT NOT NULL,
+  `bulan` TINYINT NOT NULL,
+  `tahun` SMALLINT NOT NULL,
+  `capaian_level` VARCHAR(150) NOT NULL,
+  `nilai_membaca` TINYINT NOT NULL DEFAULT 4,
+  `nilai_pemahaman` TINYINT NOT NULL DEFAULT 4,
+  `nilai_konsentrasi` TINYINT NOT NULL DEFAULT 4,
+  `nilai_kemandirian` TINYINT NOT NULL DEFAULT 4,
+  `nilai_sikap` TINYINT NOT NULL DEFAULT 5,
+  `catatan_perkembangan` TEXT NOT NULL,
+  `rekomendasi_ortu` TEXT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_report_bulan` (`siswa_id`, `bulan`, `tahun`),
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Tabel Pembayaran (SPP, Pendaftaran, Modul, Kuitansi Digital)
+CREATE TABLE `pembayaran` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `no_kuitansi` VARCHAR(50) NOT NULL UNIQUE,
+  `siswa_id` INT NOT NULL,
+  `jenis_pembayaran` ENUM('spp', 'pendaftaran', 'modul', 'lainnya') NOT NULL DEFAULT 'spp',
+  `bulan` TINYINT NULL,
+  `tahun` SMALLINT NULL,
+  `nominal` DECIMAL(12,2) NOT NULL,
+  `metode` ENUM('tunai', 'transfer', 'qris') NOT NULL DEFAULT 'transfer',
+  `tanggal_bayar` DATE NOT NULL,
+  `bukti_bayar` VARCHAR(255) NULL,
+  `keterangan` TEXT NULL,
+  `status` ENUM('lunas', 'pending') NOT NULL DEFAULT 'lunas',
+  `created_by` INT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 14. Tabel Pengeluaran Unit
+CREATE TABLE `pengeluaran_unit` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `tanggal` DATE NOT NULL,
+  `kategori` VARCHAR(100) NOT NULL,
+  `deskripsi` VARCHAR(255) NOT NULL,
+  `nominal` DECIMAL(12,2) NOT NULL,
+  `bukti` VARCHAR(255) NULL,
+  `created_by` INT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. Tabel Komponen Gaji (Bonus & Kasbon Guru)
+CREATE TABLE `komponen_gaji` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `guru_id` INT NOT NULL,
+  `bulan` TINYINT NOT NULL,
+  `tahun` SMALLINT NOT NULL,
+  `jenis` ENUM('bonus', 'kasbon', 'potongan') NOT NULL,
+  `nominal` DECIMAL(12,2) NOT NULL,
+  `keterangan` VARCHAR(255) NULL,
+  `tanggal` DATE NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 16. Tabel Register Gaji (History & Slip Gaji Guru)
+CREATE TABLE `register_gaji` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `no_slip` VARCHAR(50) NOT NULL UNIQUE,
+  `guru_id` INT NOT NULL,
+  `bulan` TINYINT NOT NULL,
+  `tahun` SMALLINT NOT NULL,
+  `skema_gaji` ENUM('harian', 'per_pertemuan') NOT NULL,
+  `jumlah_unit` INT NOT NULL DEFAULT 0,
+  `tarif_unit` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `gaji_pokok` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `total_bonus` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `total_kasbon` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `gaji_bersih` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `status` ENUM('draft', 'dibayar') NOT NULL DEFAULT 'draft',
+  `tanggal_bayar` DATE NULL,
+  `catatan` TEXT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_gaji_bulan` (`guru_id`, `bulan`, `tahun`),
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 17. Tabel Target Bulanan
+CREATE TABLE `target_bulanan` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `bulan` TINYINT NOT NULL,
+  `tahun` SMALLINT NOT NULL,
+  `target_pendapatan` DECIMAL(12,2) NOT NULL DEFAULT 15000000.00,
+  `target_siswa_aktif` INT NOT NULL DEFAULT 50,
+  `catatan` TEXT NULL,
+  UNIQUE KEY `uniq_target_bulan` (`bulan`, `tahun`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 18. Tabel Aset & Modal Owner
+CREATE TABLE `aset_modal` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `tanggal` DATE NOT NULL,
+  `jenis` ENUM('modal', 'aset', 'prive') NOT NULL DEFAULT 'aset',
+  `nama_item` VARCHAR(200) NOT NULL,
+  `nominal` DECIMAL(12,2) NOT NULL,
+  `keterangan` TEXT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 19. Tabel Stok Modul / Bahan Ajar
+CREATE TABLE `modul` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `kode_modul` VARCHAR(50) NOT NULL UNIQUE,
+  `nama_modul` VARCHAR(150) NOT NULL,
+  `kategori` ENUM('baca', 'bimbel', 'atk') NOT NULL DEFAULT 'baca',
+  `stok` INT NOT NULL DEFAULT 0,
+  `stok_minimum` INT NOT NULL DEFAULT 5,
+  `harga_beli` DECIMAL(12,2) NOT NULL DEFAULT 15000.00,
+  `harga_jual` DECIMAL(12,2) NOT NULL DEFAULT 25000.00,
+  `satuan` VARCHAR(30) NOT NULL DEFAULT 'eks',
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 20. Tabel Transaksi Modul & Piutang
+CREATE TABLE `transaksi_modul` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `modul_id` INT NOT NULL,
+  `siswa_id` INT NULL,
+  `jenis` ENUM('masuk', 'keluar') NOT NULL,
+  `jumlah` INT NOT NULL,
+  `total_harga` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `status_bayar` ENUM('lunas', 'piutang') NOT NULL DEFAULT 'lunas',
+  `tanggal` DATE NOT NULL,
+  `keterangan` VARCHAR(255) NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`modul_id`) REFERENCES `modul`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 21. Tabel Pengaturan Sistem
+CREATE TABLE `pengaturan_sistem` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `kunci` VARCHAR(100) NOT NULL UNIQUE,
+  `nilai` TEXT NULL,
+  `deskripsi` VARCHAR(255) NULL,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 22. Tabel Log Aktivitas
+CREATE TABLE `log_aktivitas` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `user_id` INT NULL,
+  `nama_user` VARCHAR(120) NULL,
+  `role` VARCHAR(30) NULL,
+  `aksi` VARCHAR(100) NOT NULL,
+  `detail` TEXT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- SAMPLE DATA (RUMAH BELAJAR ANAK HEBAT)
+-- Password default untuk semua akun demo:
+--   owner -> owner123
+--   admin -> admin
+--   guru1, guru2 -> guru123
+--   ortu1, ortu2 -> ortu123
+-- =====================================================================
+
+INSERT INTO `users` (`id`, `nama`, `username`, `email`, `password_hash`, `role`, `no_hp`, `status`) VALUES
+(1, 'Irma Indriani', 'owner', 'owner@anakhebat.id', '$2a$10$fVNZpQvXtMzOAWRSv0qVzueeqcUp1aQbuG37GCUz9wrBlyew9m9gW', 'owner', '6287868365496', 'aktif'),
+(2, 'Ayu Desma Nawangsari', 'admin', 'admin@anakhebat.id', '$2a$10$JyjKKBbZxQD5f12v2oYL/e2Foo0kCBOpAHlzJM.hxAYqU4nSlBTHa', 'admin', '6281234567801', 'aktif'),
+(3, 'Kak Sinta Permata', 'guru1', 'sinta@anakhebat.id', '$2a$10$nNJpcnsoCZMbjAki6x7Z0uTZiebQPK3n.5R7v6QwAsgg36jWL/5h6', 'guru', '6281234567802', 'aktif'),
+(4, 'Kak Bagas Pratama', 'guru2', 'bagas@anakhebat.id', '$2a$10$nNJpcnsoCZMbjAki6x7Z0uTZiebQPK3n.5R7v6QwAsgg36jWL/5h6', 'guru', '6281234567803', 'aktif'),
+(5, 'Bunda Alif (Rina)', 'ortu1', 'rina.alif@gmail.com', '$2a$10$VlEbIaKAg8WqT8QssES8FuGIS57c08l9uf17bySckvVHeHvtcTRba', 'ortu', '6285611223344', 'aktif'),
+(6, 'Ayah Naira (Hendra)', 'ortu2', 'hendra.naira@gmail.com', '$2a$10$VlEbIaKAg8WqT8QssES8FuGIS57c08l9uf17bySckvVHeHvtcTRba', 'ortu', '6285799887766', 'aktif');
+
+INSERT INTO `karyawan_guru` (`id`, `user_id`, `nip`, `nama`, `jabatan`, `no_hp`, `alamat`, `skema_gaji`, `tarif_gaji`, `tanggal_gabung`, `status`) VALUES
+(1, 3, 'GRU-001', 'Kak Sinta Permata', 'Guru Kelas Baca AHE', '6281234567802', 'Jl. Melati No. 12', 'per_pertemuan', 35000.00, '2025-03-01', 'aktif'),
+(2, 4, 'GRU-002', 'Kak Bagas Pratama', 'Guru Bimbel SD', '6281234567803', 'Jl. Kenanga No. 8', 'harian', 85000.00, '2025-06-15', 'aktif'),
+(3, NULL, 'GRU-003', 'Kak Nadya Putri', 'Guru Kelas Baca & Calistung', '6281234567804', 'Jl. Anggrek No. 5', 'per_pertemuan', 35000.00, '2026-01-10', 'aktif');
+
+INSERT INTO `program` (`id`, `kode`, `nama_program`, `kategori`, `kapasitas_default`, `biaya_daftar`, `biaya_spp`, `deskripsi`, `status`) VALUES
+(1, 'AHE-BT3', 'Baca Tulis AHE 3x Seminggu', 'baca', 5, 150000.00, 225000.00, 'Program membaca metode AHE 3 kali pertemuan per minggu (maks 5 siswa/kelas)', 'aktif'),
+(2, 'AHE-BT2', 'Baca Tulis AHE 2x Seminggu', 'baca', 5, 150000.00, 175000.00, 'Program membaca metode AHE 2 kali pertemuan per minggu (maks 5 siswa/kelas)', 'aktif'),
+(3, 'BIM-SD', 'Bimbel SD (Matematika & IPA)', 'bimbel', 8, 175000.00, 275000.00, 'Bimbingan belajar siswa SD semua mapel utama (maks 8 siswa/kelas)', 'aktif'),
+(4, 'BIM-CAL', 'Calistung Persiapan SD', 'baca', 5, 150000.00, 200000.00, 'Persiapan membaca, menulis, berhitung usia TK B (maks 5 siswa/kelas)', 'aktif');
+
+INSERT INTO `kelas` (`id`, `nama_kelas`, `program_id`, `guru_id`, `kategori`, `kapasitas_maksimal`, `hari`, `jam_mulai`, `jam_selesai`, `ruangan`, `status`) VALUES
+(1, 'AHE Pagi A', 1, 1, 'baca', 5, 'Senin, Rabu, Jumat', '09:00:00', '10:00:00', 'Ruang Ceria 1', 'aktif'),
+(2, 'AHE Sore B', 2, 3, 'baca', 5, 'Selasa, Kamis', '15:30:00', '16:30:00', 'Ruang Ceria 2', 'aktif'),
+(3, 'Bimbel SD Kelas 4-6', 3, 2, 'bimbel', 8, 'Senin, Rabu, Jumat', '15:00:00', '16:30:00', 'Ruang Pintar', 'aktif'),
+(4, 'Calistung Sore', 4, 1, 'baca', 5, 'Selasa, Kamis, Sabtu', '14:00:00', '15:00:00', 'Ruang Ceria 1', 'aktif');
+
+INSERT INTO `siswa` (`id`, `nis`, `nama_siswa`, `nama_panggilan`, `tanggal_lahir`, `jenis_kelamin`, `program_id`, `kelas_id`, `ortu_user_id`, `nama_ortu`, `no_hp_ortu`, `alamat`, `tanggal_mulai`, `tanggal_jatuh_tempo`, `spp_nominal`, `status`) VALUES
+(1, 'AHE-2026-001', 'Alif Pratama Putra', 'Alif', '2020-04-12', 'L', 1, 1, 5, 'Rina Susanti', '6285611223344', 'Perum Griya Asri Blok B3', '2026-08-26', 26, 225000.00, 'aktif'),
+(2, 'AHE-2026-002', 'Naira Azzahra', 'Naira', '2017-09-05', 'P', 3, 3, 6, 'Hendra Wijaya', '6285799887766', 'Jl. Sudirman Gg. 2 No. 14', '2026-09-10', 10, 275000.00, 'aktif'),
+(3, 'AHE-2026-003', 'Kenzo Alvaro', 'Kenzo', '2020-11-20', 'L', 1, 1, NULL, 'Dina Kartika', '6281344556677', 'Jl. Ahmad Yani No. 21', '2026-10-05', 5, 225000.00, 'aktif'),
+(4, 'AHE-2026-004', 'Zoya Khansa', 'Zoya', '2021-01-18', 'P', 2, 2, NULL, 'Fajar Ramadhan', '6281988776655', 'Perum Taman Sari C12', '2026-10-15', 15, 175000.00, 'aktif'),
+(5, 'AHE-2026-005', 'Rafka Maulana', 'Rafka', '2016-06-30', 'L', 3, 3, NULL, 'Siti Aminah', '6285233445566', 'Jl. Diponegoro No. 7', '2026-07-20', 20, 275000.00, 'aktif'),
+(6, 'AHE-2026-006', 'Aqila Putri', 'Aqila', '2020-08-03', 'P', 4, 4, NULL, 'Dewi Lestari', '6287711223399', 'Jl. Pahlawan No. 40', '2026-11-02', 2, 200000.00, 'aktif');
+
+INSERT INTO `jadwal_siswa` (`siswa_id`, `kelas_id`, `hari`, `jam_mulai`, `jam_selesai`, `status`) VALUES
+(1, 1, 'Senin, Rabu, Jumat', '09:00:00', '10:00:00', 'aktif'),
+(2, 3, 'Senin, Rabu, Jumat', '15:00:00', '16:30:00', 'aktif'),
+(3, 1, 'Senin, Rabu, Jumat', '09:00:00', '10:00:00', 'aktif'),
+(4, 2, 'Selasa, Kamis', '15:30:00', '16:30:00', 'aktif'),
+(5, 3, 'Senin, Rabu, Jumat', '15:00:00', '16:30:00', 'aktif'),
+(6, 4, 'Selasa, Kamis, Sabtu', '14:00:00', '15:00:00', 'aktif');
+
+INSERT INTO `absensi_guru` (`guru_id`, `tanggal`, `jam_datang`, `lat_datang`, `lng_datang`, `jarak_datang_meter`, `jam_pulang`, `lat_pulang`, `lng_pulang`, `jarak_pulang_meter`, `status_kehadiran`, `status_kedisiplinan`, `menit_terlambat`) VALUES
+(1, '2026-12-01', '2026-12-01 07:52:00', -7.6512340, 111.3312340, 18, '2026-12-01 16:05:00', -7.6512300, 111.3312380, 21, 'hadir', 'tepat_waktu', 0),
+(2, '2026-12-01', '2026-12-01 08:16:00', -7.6512400, 111.3312500, 24, '2026-12-01 16:10:00', -7.6512350, 111.3312410, 19, 'hadir', 'terlambat', 6),
+(1, '2026-12-02', '2026-12-02 07:55:00', -7.6512320, 111.3312330, 15, '2026-12-02 16:02:00', -7.6512320, 111.3312350, 16, 'hadir', 'tepat_waktu', 0),
+(2, '2026-12-02', '2026-12-02 07:58:00', -7.6512310, 111.3312300, 12, '2026-12-02 16:08:00', -7.6512310, 111.3312300, 12, 'hadir', 'tepat_waktu', 0);
+
+INSERT INTO `monitor_harian` (`id`, `tanggal`, `kelas_id`, `guru_id`, `materi_hari_ini`, `catatan_kelas`) VALUES
+(1, '2026-12-01', 1, 1, 'Modul AHE Level 2 Halaman 14-16: Suku kata tertutup (ng, ny)', 'Anak-anak antusias mengikuti permainan kartu kata.'),
+(2, '2026-12-01', 3, 2, 'Matematika: Operasi Hitung Pecahan Campuran & Soal Cerita', 'Latihan 10 soal mandiri selesai dengan baik.'),
+(3, '2026-12-02', 2, 3, 'Modul AHE Level 1 Halaman 8-10: Pengenalan vokal a-i-u-e-o', 'Perlu pengulangan pelafalan huruf e dan i di rumah.');
+
+INSERT INTO `absensi_siswa` (`monitor_id`, `siswa_id`, `tanggal`, `status`, `materi_individu`, `catatan_guru`) VALUES
+(1, 1, '2026-12-01', 'hadir', 'AHE Level 2 Hal 15 (Membaca lancar tanpa mengeja)', 'Alif sudah sangat percaya diri membaca kalimat pendek.'),
+(1, 3, '2026-12-01', 'hadir', 'AHE Level 2 Hal 14 (Suku kata ng)', 'Kenzo perlu latihan fokus 5 menit di awal sesi.'),
+(2, 2, '2026-12-01', 'hadir', 'Pecahan campuran & penyederhanaan', 'Naira sangat teliti mengerjakan soal cerita.'),
+(2, 5, '2026-12-01', 'hadir', 'Pecahan senilai & penjumlahan pecahan', 'Rafka mulai paham menyamakan penyebut.'),
+(3, 4, '2026-12-02', 'hadir', 'AHE Level 1 Hal 9', 'Zoya aktif menjawab saat tebak huruf.');
+
+INSERT INTO `laporan_perkembangan` (`siswa_id`, `guru_id`, `bulan`, `tahun`, `capaian_level`, `nilai_membaca`, `nilai_pemahaman`, `nilai_konsentrasi`, `nilai_kemandirian`, `nilai_sikap`, `catatan_perkembangan`, `rekomendasi_ortu`) VALUES
+(1, 1, 11, 2026, 'AHE Level 2 - Modul B (Lancar Suku Kata Terbuka)', 5, 4, 4, 4, 5, 'Alif menunjukkan kemajuan pesat bulan November. Sudah mampu membaca kalimat 4-5 kata tanpa mengeja terputus.', 'Dampingi membaca buku cerita bergambar 10 menit sebelum tidur.'),
+(2, 2, 11, 2026, 'Bimbel SD - Matematika Pecahan & Desimal', 5, 5, 4, 5, 5, 'Naira konsisten menyelesaikan latihan soal tepat waktu dengan tingkat ketelitian sangat baik.', 'Berikan variasi soal cerita sehari-hari agar makin terlatih.');
+
+INSERT INTO `pembayaran` (`no_kuitansi`, `siswa_id`, `jenis_pembayaran`, `bulan`, `tahun`, `nominal`, `metode`, `tanggal_bayar`, `keterangan`, `status`, `created_by`) VALUES
+('KWT-202611-001', 2, 'spp', 11, 2026, 275000.00, 'transfer', '2026-11-10', 'SPP Bulan November 2026', 'lunas', 2),
+('KWT-202611-002', 3, 'spp', 11, 2026, 225000.00, 'tunai', '2026-11-05', 'SPP Bulan November 2026', 'lunas', 2),
+('KWT-202611-003', 4, 'spp', 11, 2026, 175000.00, 'transfer', '2026-11-15', 'SPP Bulan November 2026', 'lunas', 2),
+('KWT-202612-001', 3, 'spp', 12, 2026, 225000.00, 'transfer', '2026-12-02', 'SPP Bulan Desember 2026', 'lunas', 2);
+
+INSERT INTO `pengeluaran_unit` (`tanggal`, `kategori`, `deskripsi`, `nominal`, `created_by`) VALUES
+('2026-11-05', 'Utilitas', 'Tagihan Listrik & Internet WiFi Bulan November', 485000.00, 2),
+('2026-11-12', 'Operasional', 'Pembelian Kertas HVS, Spidol & Tinta Printer', 240000.00, 2),
+('2026-12-01', 'Sewa & Kebersihan', 'Iuran Kebersihan & Keamanan Lingkungan', 150000.00, 2);
+
+INSERT INTO `komponen_gaji` (`guru_id`, `bulan`, `tahun`, `jenis`, `nominal`, `keterangan`, `tanggal`) VALUES
+(1, 11, 2026, 'bonus', 100000.00, 'Bonus kedisiplinan tanpa terlambat', '2026-11-28'),
+(2, 11, 2026, 'kasbon', 150000.00, 'Kasbon tengah bulan', '2026-11-15');
+
+INSERT INTO `register_gaji` (`no_slip`, `guru_id`, `bulan`, `tahun`, `skema_gaji`, `jumlah_unit`, `tarif_unit`, `gaji_pokok`, `total_bonus`, `total_kasbon`, `gaji_bersih`, `status`, `tanggal_bayar`, `catatan`) VALUES
+('SLP-202611-001', 1, 11, 2026, 'per_pertemuan', 24, 35000.00, 840000.00, 100000.00, 0.00, 940000.00, 'dibayar', '2026-11-30', 'Gaji November 2026 (24 pertemuan)'),
+('SLP-202611-002', 2, 11, 2026, 'harian', 18, 85000.00, 1530000.00, 0.00, 150000.00, 1380000.00, 'dibayar', '2026-11-30', 'Gaji November 2026 (18 hari hadir - kasbon 150rb)');
+
+INSERT INTO `target_bulanan` (`bulan`, `tahun`, `target_pendapatan`, `target_siswa_aktif`, `catatan`) VALUES
+(11, 2026, 8000000.00, 30, 'Target November 2026'),
+(12, 2026, 10000000.00, 35, 'Target Akhir Semester Desember 2026');
+
+INSERT INTO `aset_modal` (`tanggal`, `jenis`, `nama_item`, `nominal`, `keterangan`) VALUES
+('2026-01-05', 'modal', 'Modal Awal Operasional Rumah Belajar', 25000000.00, 'Setoran modal awal owner'),
+('2026-02-10', 'aset', 'Meja Belajar Lipat & Papan Tulis (10 set)', 4500000.00, 'Inventaris ruang kelas');
+
+INSERT INTO `modul` (`kode_modul`, `nama_modul`, `kategori`, `stok`, `stok_minimum`, `harga_beli`, `harga_jual`, `satuan`) VALUES
+('MOD-AHE-1', 'Buku Modul AHE Level 1', 'baca', 18, 5, 15000.00, 25000.00, 'eks'),
+('MOD-AHE-2', 'Buku Modul AHE Level 2', 'baca', 12, 5, 15000.00, 25000.00, 'eks'),
+('MOD-AHE-3', 'Buku Modul AHE Level 3', 'baca', 4, 5, 15000.00, 25000.00, 'eks'),
+('MOD-BIM-MTK', 'Modul Latihan Matematika SD', 'bimbel', 22, 6, 20000.00, 35000.00, 'eks'),
+('ATK-STIKER', 'Buku Prestasi & Stiker Reward', 'atk', 30, 10, 5000.00, 10000.00, 'pcs');
+
+INSERT INTO `transaksi_modul` (`modul_id`, `siswa_id`, `jenis`, `jumlah`, `total_harga`, `status_bayar`, `tanggal`, `keterangan`) VALUES
+(1, 4, 'keluar', 1, 25000.00, 'lunas', '2026-11-15', 'Pengambilan modul Level 1 oleh Zoya'),
+(2, 1, 'keluar', 1, 25000.00, 'piutang', '2026-11-26', 'Pengambilan modul Level 2 oleh Alif (belum dibayar)');
+
+INSERT INTO `pengaturan_sistem` (`kunci`, `nilai`, `deskripsi`) VALUES
+('nama_lembaga', 'Rumah Belajar Anak Hebat', 'Nama lembaga bimbel'),
+('alamat_lembaga', 'Jl. Pendidikan No. 10, Magetan', 'Alamat lengkap lembaga'),
+('no_hp_lembaga', '6287868365496', 'Nomor WhatsApp resmi admin lembaga'),
+('lokasi_lat', '-7.651234', 'Latitude titik pusat absensi GPS guru'),
+('lokasi_lng', '111.331234', 'Longitude titik pusat absensi GPS guru'),
+('radius_meter', '150', 'Radius maksimal absensi guru dalam meter'),
+('jam_masuk_baku', '08:00', 'Jam masuk standar guru (HH:mm)'),
+('jam_pulang_baku', '16:00', 'Jam pulang standar guru (HH:mm)'),
+('toleransi_terlambat_menit', '10', 'Toleransi keterlambatan dalam menit'),
+('bank_nama', 'BCA', 'Nama bank pembayaran transfer'),
+('bank_atas_nama', 'Irma Indriani', 'Nama pemilik rekening'),
+('bank_no_rek', '1970542236', 'Nomor rekening bank'),
+('template_tagihan_wa', 'Assalamu’alaikum Ayah/Bunda 🙏\n\nKami ingin mengingatkan pembayaran SPP bulan {bulan} atas nama Ananda {nama_siswa}. Pembayaran SPP dilakukan setiap tanggal {tanggal_jatuh_tempo} sesuai tanggal mulai Ananda belajar di Rumah Belajar Anak Hebat.\nMohon kesediaan Bapak/Ibu untuk melakukan pembayaran sesuai jadwal, ya. 🙏\n\nNominal Tagihan: {nominal}\n\nPembayaran dapat dilakukan melalui :\n👉Transfer {bank_nama} a/n\n{bank_atas_nama}\nNo. Rek : {bank_no_rek}\n👉Pembayaran tunai di Rumah Belajar.\n\nTerima kasih atas perhatian dan kerja sama Bapak/Ibu.', 'Template pesan WhatsApp tagihan SPP jatuh tempo'),
+('template_kuitansi_wa', 'Assalamu’alaikum Ayah/Bunda 🙏\n\nTerima kasih, pembayaran SPP Ananda {nama_siswa} telah kami terima.\n\n📄 No. Kuitansi: {no_kuitansi}\n📅 Bulan/Tahun: {bulan} {tahun}\n💰 Nominal: {nominal}\n💳 Metode: {metode}\n✅ Status: LUNAS ({tanggal_bayar})\n\nSemoga Ananda semakin semangat belajar di Rumah Belajar Anak Hebat 🌟', 'Template pesan WhatsApp kuitansi pembayaran lunas'),
+('menu_sidebar_guru', '{"absensi":true,"jadwal":true,"monitor_harian":true,"perkembangan":true,"izin":true,"slip_gaji":true}', 'Konfigurasi menu sidebar role guru'),
+('menu_sidebar_koordinator', '{"dashboard":true,"siswa":true,"jadwal":true,"monitor_harian":true,"absensi_guru":true}', 'Konfigurasi menu sidebar koordinator');
+
+INSERT INTO `hari_libur` (`tanggal`, `keterangan`) VALUES
+('2026-12-25', 'Hari Raya Natal'),
+('2027-01-01', 'Tahun Baru Masehi');

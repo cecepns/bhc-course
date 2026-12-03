@@ -1,0 +1,94 @@
+export const API_ENDPOINTS = {
+  HEALTH: '/health',
+  AUTH: {
+    LOGIN: '/auth/login',
+    REGISTER: '/auth/register',
+    PROFILE: '/auth/profile',
+  },
+  DASHBOARD: '/dashboard',
+  SISWA: {
+    LIST: '/siswa',
+    DETAIL: (id) => `/siswa/${id}`,
+  },
+  GURU: {
+    LIST: '/guru',
+    DETAIL: (id) => `/guru/${id}`,
+  },
+  PROGRAM: {
+    LIST: '/program',
+    DETAIL: (id) => `/program/${id}`,
+  },
+  KELAS: {
+    LIST: '/kelas',
+    DETAIL: (id) => `/kelas/${id}`,
+  },
+  JADWAL: {
+    LIST: '/jadwal',
+    DETAIL: (id) => `/jadwal/${id}`,
+  },
+  ABSENSI_GURU: {
+    LIST: '/absensi-guru',
+    HARI_INI: '/absensi-guru/hari-ini',
+    CHECK_IN: '/absensi-guru/check-in',
+    CHECK_OUT: '/absensi-guru/check-out',
+    LEADERBOARD: '/absensi-guru/leaderboard',
+  },
+  IZIN: {
+    LIST: '/izin',
+    STATUS: (id) => `/izin/${id}/status`,
+  },
+  HARI_LIBUR: {
+    LIST: '/hari-libur',
+    DETAIL: (id) => `/hari-libur/${id}`,
+  },
+  MONITOR_HARIAN: {
+    LIST: '/monitor-harian',
+    DETAIL: (id) => `/monitor-harian/${id}`,
+  },
+  PERKEMBANGAN: {
+    LIST: '/perkembangan',
+    DETAIL: (id) => `/perkembangan/${id}`,
+  },
+  PEMBAYARAN: {
+    LIST: '/pembayaran',
+    DETAIL: (id) => `/pembayaran/${id}`,
+  },
+  JATUH_TEMPO: '/jatuh-tempo',
+  PENGELUARAN: {
+    LIST: '/pengeluaran',
+    DETAIL: (id) => `/pengeluaran/${id}`,
+  },
+  GAJI: {
+    KOMPONEN: '/gaji/komponen',
+    KOMPONEN_DETAIL: (id) => `/gaji/komponen/${id}`,
+    REKAP: '/gaji/rekap',
+    PROSES: '/gaji/proses',
+    REGISTER: '/gaji/register',
+  },
+  TARGET: '/target',
+  ASET_MODAL: {
+    LIST: '/aset-modal',
+    DETAIL: (id) => `/aset-modal/${id}`,
+  },
+  MODUL: {
+    LIST: '/modul',
+    DETAIL: (id) => `/modul/${id}`,
+    TRANSAKSI: '/transaksi-modul',
+    LUNASI: (id) => `/transaksi-modul/${id}/lunasi`,
+  },
+  LAPORAN: {
+    LABA_RUGI: '/laporan/laba-rugi',
+  },
+  ORTU: {
+    DASHBOARD: '/ortu/dashboard',
+    KEHADIRAN: '/ortu/kehadiran',
+    PEMBAYARAN: '/ortu/pembayaran',
+    PERKEMBANGAN: '/ortu/perkembangan',
+  },
+  PENGATURAN: '/pengaturan',
+  USERS: {
+    LIST: '/users',
+    DETAIL: (id) => `/users/${id}`,
+  },
+  LOGS: '/logs',
+};

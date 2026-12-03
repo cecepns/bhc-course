@@ -1,0 +1,47 @@
+const BADGE_STYLES = {
+  aktif: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  lunas: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  dibayar: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  disetujui: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  hadir: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  tepat_waktu: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  masuk: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  baca: 'bg-fuchsia-50 text-[#7C1248] border-fuchsia-200',
+  bimbel: 'bg-sky-50 text-sky-700 border-sky-200',
+  per_pertemuan: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  harian: 'bg-amber-50 text-amber-700 border-amber-200',
+  pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  belum_bayar: 'bg-amber-50 text-amber-700 border-amber-200',
+  belum_diproses: 'bg-amber-50 text-amber-700 border-amber-200',
+  izin: 'bg-sky-50 text-sky-700 border-sky-200',
+  sakit: 'bg-amber-50 text-amber-700 border-amber-200',
+  cuti: 'bg-slate-100 text-slate-600 border-slate-200',
+  nonaktif: 'bg-slate-100 text-slate-600 border-slate-200',
+  terlambat: 'bg-rose-50 text-rose-700 border-rose-200',
+  ditolak: 'bg-rose-50 text-rose-700 border-rose-200',
+  alfa: 'bg-rose-50 text-rose-700 border-rose-200',
+  piutang: 'bg-rose-50 text-rose-700 border-rose-200',
+  keluar: 'bg-rose-50 text-rose-700 border-rose-200',
+};
+
+const LABELS = {
+  per_pertemuan: 'Per Pertemuan',
+  harian: 'Harian',
+  tepat_waktu: 'Tepat Waktu',
+  belum_bayar: 'Belum Bayar',
+  belum_diproses: 'Belum Diproses',
+  baca: 'Kelas Baca',
+  bimbel: 'Kelas Bimbel',
+};
+
+export function StatusBadge({ status, label }) {
+  const key = String(status || '').toLowerCase();
+  const style = BADGE_STYLES[key] || 'bg-slate-100 text-slate-700 border-slate-200';
+  const text = label || LABELS[key] || (key ? key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '-');
+
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${style}`}>
+      {text}
+    </span>
+  );
+}
