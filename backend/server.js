@@ -2056,7 +2056,7 @@ app.get(
     const periodeDate = `${tahun}-${String(bulan).padStart(2, '0')}-15`;
 
     const where = ["s.status = 'aktif'"];
-    const params = [bulan, tahun, periodeDate, periodeDate];
+    const params = [bulan, tahun, periodeDate];
 
     if (search) {
       where.push('(s.nama_siswa LIKE ? OR s.nama_ortu LIKE ? OR s.nis LIKE ?)');

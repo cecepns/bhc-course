@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Wallet, MessageCircle, Pencil, Trash2, Layers, CheckCircle2 } from 'lucide-react';
+import { Plus, Wallet, MessageCircle, Pencil, Trash2, CheckCircle2, Download, Copy, Check, Image as ImageIcon } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -15,6 +15,13 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
 import { buildWhatsAppUrl, formatRupiah, formatTanggal } from '@/utils/format';
+import {
+  copyAllPaketFlyer,
+  copySinglePaketFlyer,
+  downloadAllPaketFlyer,
+  downloadSinglePaketFlyer,
+  getPaketTheme,
+} from '@/utils/paketFlyerImage';
 
 function parsePlan(str) {
   try {
@@ -74,6 +81,8 @@ export function PaketSppPage() {
     status: 'aktif',
   });
   const [saving, setSaving] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
 
   const loadRefs = useCallback(async () => {
     try {
@@ -330,31 +339,73 @@ export function PaketSppPage() {
               Daftarkan Paket Siswa
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingPaket(null);
-                setPaketForm({
-                  nama_paket: '',
-                  badge: '',
-                  durasi_bulan: 3,
-                  spp_normal_per_bulan: 150000,
-                  diskon_spp_persen: 5,
-                  harga_spp_paket: 427500,
-                  biaya_pendaftaran_default: 150000,
-                  total_paket_baru: 577500,
-                  maks_cicilan: 2,
-                  rencana_cicilan_default: '[377500,200000]',
-                  keterangan: '',
-                  status: 'aktif',
-                });
-                setPaketModal(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
-            >
-              <Plus className="w-4 h-4" />
-              Tambah Master Paket
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={pakets.length === 0 || busyId === 'all'}
+                onClick={async () => {
+                  setBusyId('all');
+                  try {
+                    await copyAllPaketFlyer(pakets, settings);
+                    setCopiedId('all');
+                    toast.success('Brosur semua paket disalin! Langsung paste di WhatsApp.');
+                    setTimeout(() => setCopiedId(null), 2500);
+                  } catch (err) {
+                    toast.error(err?.message || 'Gagal menyalin brosur');
+                  } finally {
+                    setBusyId(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+              >
+                {copiedId === 'all' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {copiedId === 'all' ? 'Brosur Tersalin' : 'Copy Brosur Semua Paket'}
+              </button>
+              <button
+                type="button"
+                disabled={pakets.length === 0 || busyId === 'all-dl'}
+                onClick={async () => {
+                  setBusyId('all-dl');
+                  try {
+                    await downloadAllPaketFlyer(pakets, settings);
+                    toast.success('Brosur semua paket diunduh');
+                  } catch (err) {
+                    toast.error(err?.message || 'Gagal mengunduh brosur');
+                  } finally {
+                    setBusyId(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+              >
+                <ImageIcon className="w-4 h-4" />
+                Download Brosur
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPaket(null);
+                  setPaketForm({
+                    nama_paket: '',
+                    badge: '',
+                    durasi_bulan: 3,
+                    spp_normal_per_bulan: 150000,
+                    diskon_spp_persen: 5,
+                    harga_spp_paket: 427500,
+                    biaya_pendaftaran_default: 150000,
+                    total_paket_baru: 577500,
+                    maks_cicilan: 2,
+                    rencana_cicilan_default: '[377500,200000]',
+                    keterangan: '',
+                    status: 'aktif',
+                  });
+                  setPaketModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              >
+                <Plus className="w-4 h-4" />
+                Tambah Master Paket
+              </button>
+            </div>
           )
         }
       />
@@ -402,18 +453,21 @@ export function PaketSppPage() {
           onLimitChange={(l) => fetchLangganan(1, l)}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {pakets.map((p) => {
             const plan = parsePlan(p.rencana_cicilan_default);
             const normalTotal = Number(p.spp_normal_per_bulan) * Number(p.durasi_bulan) + Number(p.biaya_pendaftaran_default);
+            const savings = Math.max(0, normalTotal - Number(p.total_paket_baru));
+            const theme = getPaketTheme(p.durasi_bulan);
+
             return (
-              <div key={p.id} className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+              <div
+                key={p.id}
+                className={`bg-white rounded-2xl border-2 ${theme.borderTailwind} shadow-sm overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5`}
+              >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-50 text-[#7C1248] text-[11px] font-bold border border-pink-200">
-                      <Layers className="w-3 h-3" />
-                      {p.badge || `${p.durasi_bulan} Bulan`}
-                    </span>
+                  {/* Colorful Header Ribbon */}
+                  <div className={`bg-gradient-to-r ${theme.headerTailwind} px-5 py-4 text-white relative`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -421,40 +475,127 @@ export function PaketSppPage() {
                         setPaketForm(p);
                         setPaketModal(true);
                       }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#7C1248] hover:bg-pink-50"
+                      title="Edit Paket"
+                      className="absolute top-3 right-3 p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors"
                     >
-                      <Pencil className="w-4 h-4" />
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
-                  </div>
-
-                  <h3 className="text-lg font-extrabold text-slate-900 mt-3">{p.nama_paket}</h3>
-                  {Number(p.diskon_spp_persen) > 0 && (
-                    <p className="text-xs text-slate-400 line-through tabular-nums">{formatRupiah(normalTotal)}</p>
-                  )}
-                  <p className="text-2xl font-extrabold text-[#7C1248] tabular-nums mt-0.5">
-                    {formatRupiah(p.total_paket_baru)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    SPP {p.durasi_bulan} bln: {formatRupiah(p.harga_spp_paket)} + Daftar/Media: {formatRupiah(p.biaya_pendaftaran_default)}
-                  </p>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                    <p className="font-bold text-slate-800 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Maksimal Cicilan: {p.maks_cicilan}x
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-white/85 pr-7">
+                      {p.badge || `Program ${p.durasi_bulan} Bulan`}
                     </p>
-                    {plan.length > 1 && (
-                      <div className="bg-slate-50 rounded-xl p-2.5 space-y-1">
-                        {plan.map((amt, idx) => (
-                          <div key={idx} className="flex justify-between tabular-nums">
-                            <span>Cicilan {idx + 1}</span>
-                            <strong>{formatRupiah(amt)}</strong>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {p.keterangan && <p className="text-[11px] text-slate-500 pt-1">{p.keterangan}</p>}
+                    <h3 className="text-xl font-extrabold mt-0.5 tracking-tight">{p.nama_paket}</h3>
                   </div>
+
+                  {/* Body */}
+                  <div className="p-5">
+                    <div className="text-center pb-4 border-b border-dashed border-slate-200">
+                      {savings > 0 && (
+                        <p className="text-xs text-slate-400 line-through tabular-nums">
+                          {formatRupiah(normalTotal)}
+                        </p>
+                      )}
+                      <p className={`text-3xl font-extrabold tabular-nums mt-0.5 ${theme.priceTailwind}`}>
+                        {formatRupiah(p.total_paket_baru)}
+                      </p>
+                      {savings > 0 && (
+                        <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold border border-rose-200 tabular-nums">
+                          Hemat {formatRupiah(savings)} ({p.diskon_spp_persen}% SPP)
+                        </span>
+                      )}
+                    </div>
+
+                    <ul className="mt-4 space-y-2 text-xs text-slate-700">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>
+                          SPP {p.durasi_bulan} bln setelah diskon:{' '}
+                          <strong className="tabular-nums">{formatRupiah(p.harga_spp_paket)}</strong>
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>
+                          Pendaftaran + Media Belajar:{' '}
+                          <strong className="tabular-nums">{formatRupiah(p.biaya_pendaftaran_default)}</strong>
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>Modul Belajar &amp; Worksheet Harian</span>
+                      </li>
+                    </ul>
+
+                    <div className={`mt-4 rounded-xl border p-3 ${theme.softTailwind}`}>
+                      <p className="text-[11px] font-extrabold text-slate-800 uppercase text-center mb-2">
+                        {Number(p.maks_cicilan) > 1
+                          ? `Bisa Dicicil ${p.maks_cicilan}x`
+                          : 'Pembayaran 1 Kali (Lunas)'}
+                      </p>
+                      {plan.length > 1 ? (
+                        <div className={`grid gap-1.5 ${plan.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                          {plan.map((amt, idx) => (
+                            <div
+                              key={idx}
+                              className="bg-white rounded-lg border border-slate-200/80 px-2.5 py-1.5 text-center"
+                            >
+                              <p className="text-[10px] text-slate-500 font-semibold">Cicilan {idx + 1}</p>
+                              <p className="text-xs font-extrabold text-slate-900 tabular-nums">
+                                {formatRupiah(amt)}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-center text-xs font-semibold text-slate-600">
+                          Sekali bayar lunas • Praktis
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Flyer Action Buttons */}
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={busyId === `copy-${p.id}`}
+                    onClick={async () => {
+                      setBusyId(`copy-${p.id}`);
+                      try {
+                        await copySinglePaketFlyer(p, settings);
+                        setCopiedId(p.id);
+                        toast.success(`Flyer ${p.nama_paket} disalin! Paste langsung di WhatsApp.`);
+                        setTimeout(() => setCopiedId(null), 2500);
+                      } catch (err) {
+                        toast.error(err?.message || 'Gagal menyalin gambar flyer');
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors disabled:opacity-60"
+                  >
+                    {copiedId === p.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === p.id ? 'Tersalin' : 'Copy Flyer'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === `dl-${p.id}`}
+                    onClick={async () => {
+                      setBusyId(`dl-${p.id}`);
+                      try {
+                        await downloadSinglePaketFlyer(p, settings);
+                        toast.success(`Flyer ${p.nama_paket} berhasil diunduh`);
+                      } catch (err) {
+                        toast.error(err?.message || 'Gagal mengunduh flyer');
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors disabled:opacity-60"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download
+                  </button>
                 </div>
               </div>
             );
