@@ -5,6 +5,7 @@ import { Modal } from './Modal';
 import { useAuth } from '@/hooks/useAuth';
 import { NAMA_BULAN, buildWhatsAppUrl, formatRupiah, formatTanggal, renderTemplate } from '@/utils/format';
 import { copyKuitansiImage, downloadKuitansiImage } from '@/utils/kuitansiImage';
+import { printKuitansiHtml } from '@/utils/printReport';
 
 function formatDateSlash(dateStr) {
   if (!dateStr) return '-';
@@ -107,7 +108,7 @@ export function KuitansiModal({ open, onClose, pembayaran, settings = {} }) {
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => printKuitansiHtml(pembayaran, settings, namaPenerima)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-sm font-semibold transition-colors no-print"
           >
             <Printer className="w-4 h-4" />

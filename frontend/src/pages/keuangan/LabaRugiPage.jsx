@@ -6,21 +6,29 @@ import { PageHeader } from '@/components/PageHeader';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet } from '@/utils/request';
 import { NAMA_BULAN, formatRupiah } from '@/utils/format';
+import { useAuth } from '@/hooks/useAuth';
+import { printLabaRugiReport } from '@/utils/printReport';
 import { AppSelect } from '@/components/AppSelect';
 import { BULAN_OPTIONS } from '@/utils/options';
 
 export function LabaRugiPage() {
+  const { user } = useAuth();
   const now = new Date();
   const [bulan, setBulan] = useState(now.getMonth() + 1);
   const [tahun, setTahun] = useState(now.getFullYear());
   const [data, setData] = useState(null);
+  const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await requestGet(API_ENDPOINTS.LAPORAN.LABA_RUGI, { bulan, tahun });
+      const [res, sRes] = await Promise.all([
+        requestGet(API_ENDPOINTS.LAPORAN.LABA_RUGI, { bulan, tahun }),
+        requestGet(API_ENDPOINTS.PENGATURAN),
+      ]);
       setData(res.data);
+      setSettings(sRes.data || {});
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -48,9 +56,14 @@ export function LabaRugiPage() {
               <AppSelect options={BULAN_OPTIONS} value={bulan} onChange={(val) => setBulan(Number(val))} />
             </div>
             <input type="number" value={tahun} onChange={(e) => setTahun(Number(e.target.value))} className="w-24 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
-            <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">
+            <button
+              type="button"
+              disabled={!data}
+              onClick={() => printLabaRugiReport(data, settings, user?.nama)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7C1248] hover:bg-[#640D39] disabled:opacity-50 text-white text-sm font-semibold"
+            >
               <Printer className="w-4 h-4" />
-              Cetak
+              Cetak / Simpan PDF
             </button>
           </div>
         }

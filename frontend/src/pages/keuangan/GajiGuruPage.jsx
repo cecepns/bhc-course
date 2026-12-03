@@ -15,6 +15,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost } from '@/utils/request';
 import { NAMA_BULAN, formatRupiah, formatTanggal } from '@/utils/format';
+import { printSlipGaji } from '@/utils/printReport';
 
 export function GajiGuruPage() {
   const now = new Date();
@@ -406,9 +407,9 @@ export function RegisterGajiPage() {
         title="Slip Gaji Digital"
         size="md"
         footer={
-          <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold no-print">
+          <button type="button" onClick={() => printSlipGaji(slipModal)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold no-print">
             <Printer className="w-4 h-4" />
-            Cetak Slip
+            Cetak / Simpan PDF
           </button>
         }
       >

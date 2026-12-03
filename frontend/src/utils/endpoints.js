@@ -48,10 +48,22 @@ export const API_ENDPOINTS = {
   PERKEMBANGAN: {
     LIST: '/perkembangan',
     DETAIL: (id) => `/perkembangan/${id}`,
+    KRITERIA: '/kriteria-perkembangan',
+    KRITERIA_DETAIL: (id) => `/kriteria-perkembangan/${id}`,
+    KRITERIA_BATCH: '/kriteria-perkembangan/batch',
   },
   PEMBAYARAN: {
     LIST: '/pembayaran',
     DETAIL: (id) => `/pembayaran/${id}`,
+  },
+  PAKET_SPP: {
+    LIST: '/paket-spp',
+    DETAIL: (id) => `/paket-spp/${id}`,
+  },
+  LANGGANAN_PAKET: {
+    LIST: '/langganan-paket',
+    DETAIL: (id) => `/langganan-paket/${id}`,
+    BAYAR: (id) => `/langganan-paket/${id}/bayar`,
   },
   JATUH_TEMPO: '/jatuh-tempo',
   PENGELUARAN: {
@@ -78,6 +90,7 @@ export const API_ENDPOINTS = {
   },
   LAPORAN: {
     LABA_RUGI: '/laporan/laba-rugi',
+    CASHFLOW_HARIAN: '/laporan/cashflow-harian',
   },
   ORTU: {
     DASHBOARD: '/ortu/dashboard',

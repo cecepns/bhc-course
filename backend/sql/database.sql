@@ -19,7 +19,10 @@ DROP TABLE IF EXISTS `register_gaji`;
 DROP TABLE IF EXISTS `komponen_gaji`;
 DROP TABLE IF EXISTS `pengeluaran_unit`;
 DROP TABLE IF EXISTS `pembayaran`;
+DROP TABLE IF EXISTS `langganan_paket_siswa`;
+DROP TABLE IF EXISTS `paket_spp`;
 DROP TABLE IF EXISTS `laporan_perkembangan`;
+DROP TABLE IF EXISTS `kriteria_perkembangan`;
 DROP TABLE IF EXISTS `absensi_siswa`;
 DROP TABLE IF EXISTS `monitor_harian`;
 DROP TABLE IF EXISTS `hari_libur`;
@@ -209,6 +212,17 @@ CREATE TABLE `absensi_siswa` (
   FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 12a. Tabel Kriteria Penilaian Perkembangan per Program
+CREATE TABLE `kriteria_perkembangan` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `program_id` INT NOT NULL,
+  `nama_kriteria` VARCHAR(120) NOT NULL,
+  `urutan` INT NOT NULL DEFAULT 1,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`program_id`) REFERENCES `program`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 12. Tabel Laporan Perkembangan Siswa (Monthly Report)
 CREATE TABLE `laporan_perkembangan` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
@@ -222,6 +236,7 @@ CREATE TABLE `laporan_perkembangan` (
   `nilai_konsentrasi` TINYINT NOT NULL DEFAULT 4,
   `nilai_kemandirian` TINYINT NOT NULL DEFAULT 4,
   `nilai_sikap` TINYINT NOT NULL DEFAULT 5,
+  `detail_nilai` LONGTEXT NULL,
   `catatan_perkembangan` TEXT NOT NULL,
   `rekomendasi_ortu` TEXT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -230,12 +245,57 @@ CREATE TABLE `laporan_perkembangan` (
   FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 13. Tabel Pembayaran (SPP, Pendaftaran, Modul, Kuitansi Digital)
+-- 13a. Tabel Master Paket SPP & Cicilan
+CREATE TABLE `paket_spp` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `nama_paket` VARCHAR(100) NOT NULL,
+  `badge` VARCHAR(60) NULL,
+  `durasi_bulan` INT NOT NULL DEFAULT 1,
+  `spp_normal_per_bulan` DECIMAL(12,2) NOT NULL DEFAULT 150000.00,
+  `diskon_spp_persen` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  `harga_spp_paket` DECIMAL(12,2) NOT NULL DEFAULT 150000.00,
+  `biaya_pendaftaran_default` DECIMAL(12,2) NOT NULL DEFAULT 150000.00,
+  `total_paket_baru` DECIMAL(12,2) NOT NULL DEFAULT 300000.00,
+  `maks_cicilan` INT NOT NULL DEFAULT 1,
+  `rencana_cicilan_default` VARCHAR(255) NULL,
+  `keterangan` TEXT NULL,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13b. Tabel Langganan Paket SPP & Cicilan Siswa
+CREATE TABLE `langganan_paket_siswa` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `siswa_id` INT NOT NULL,
+  `paket_id` INT NOT NULL,
+  `nama_paket` VARCHAR(100) NOT NULL,
+  `durasi_bulan` INT NOT NULL DEFAULT 1,
+  `tanggal_mulai` DATE NOT NULL,
+  `tanggal_selesai` DATE NOT NULL,
+  `termasuk_pendaftaran` TINYINT(1) NOT NULL DEFAULT 1,
+  `biaya_pendaftaran` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `harga_spp_paket` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `total_tagihan` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `total_terbayar` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `sisa_tagihan` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `maks_cicilan` INT NOT NULL DEFAULT 1,
+  `cicilan_ke_terakhir` INT NOT NULL DEFAULT 0,
+  `rencana_cicilan` VARCHAR(255) NULL,
+  `status` ENUM('aktif_cicilan', 'lunas', 'dibatalkan') NOT NULL DEFAULT 'aktif_cicilan',
+  `catatan` TEXT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`paket_id`) REFERENCES `paket_spp`(`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Tabel Pembayaran (SPP, Pendaftaran, Modul, Cicilan Paket, Kuitansi Digital)
 CREATE TABLE `pembayaran` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
   `no_kuitansi` VARCHAR(50) NOT NULL UNIQUE,
   `siswa_id` INT NOT NULL,
-  `jenis_pembayaran` ENUM('spp', 'pendaftaran', 'modul', 'lainnya') NOT NULL DEFAULT 'spp',
+  `langganan_paket_id` INT NULL,
+  `cicilan_ke` INT NULL,
+  `jenis_pembayaran` ENUM('spp', 'paket_spp', 'pendaftaran', 'modul', 'lainnya') NOT NULL DEFAULT 'spp',
   `bulan` TINYINT NULL,
   `tahun` SMALLINT NULL,
   `nominal` DECIMAL(12,2) NOT NULL,
@@ -246,7 +306,8 @@ CREATE TABLE `pembayaran` (
   `status` ENUM('lunas', 'pending') NOT NULL DEFAULT 'lunas',
   `created_by` INT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`langganan_paket_id`) REFERENCES `langganan_paket_siswa`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 14. Tabel Pengeluaran Unit
@@ -500,3 +561,40 @@ INSERT INTO `pengaturan_sistem` (`kunci`, `nilai`, `deskripsi`) VALUES
 INSERT INTO `hari_libur` (`tanggal`, `keterangan`) VALUES
 ('2026-12-25', 'Hari Raya Natal'),
 ('2027-01-01', 'Tahun Baru Masehi');
+
+INSERT INTO `paket_spp` (`id`, `nama_paket`, `badge`, `durasi_bulan`, `spp_normal_per_bulan`, `diskon_spp_persen`, `harga_spp_paket`, `biaya_pendaftaran_default`, `total_paket_baru`, `maks_cicilan`, `rencana_cicilan_default`, `keterangan`, `status`) VALUES
+(1, 'Paket 1 Bulan', 'Reguler', 1, 150000.00, 0.00, 150000.00, 150000.00, 300000.00, 1, '[300000]', 'Pembayaran 1 kali • Termasuk modul belajar & worksheet harian', 'aktif'),
+(2, 'Paket 3 Bulan', 'Hemat 5% SPP', 3, 150000.00, 5.00, 427500.00, 150000.00, 577500.00, 2, '[377500,200000]', 'Bisa dicicil 2x (lunas dalam 1 bulan) • Diskon 5% komponen SPP', 'aktif'),
+(3, 'Paket 6 Bulan', 'Paling Favorit • Hemat 10%', 6, 150000.00, 10.00, 810000.00, 150000.00, 960000.00, 2, '[500000,460000]', 'Bisa dicicil 2 bulan (Rp 500.000 + Rp 460.000) • Diskon 10% komponen SPP', 'aktif'),
+(4, 'Paket 12 Bulan', 'Paling Hemat • Hemat 17%', 12, 150000.00, 17.00, 1500000.00, 150000.00, 1650000.00, 3, '[900000,500000,250000]', 'Bisa dicicil 3 bulan (Rp 900.000 + Rp 500.000 + Rp 250.000) • Diskon 17% komponen SPP', 'aktif');
+
+INSERT INTO `langganan_paket_siswa` (`id`, `siswa_id`, `paket_id`, `nama_paket`, `durasi_bulan`, `tanggal_mulai`, `tanggal_selesai`, `termasuk_pendaftaran`, `biaya_pendaftaran`, `harga_spp_paket`, `total_tagihan`, `total_terbayar`, `sisa_tagihan`, `maks_cicilan`, `cicilan_ke_terakhir`, `rencana_cicilan`, `status`, `catatan`) VALUES
+(1, 1, 3, 'Paket 6 Bulan', 6, '2026-11-26', '2027-05-25', 0, 0.00, 810000.00, 810000.00, 500000.00, 310000.00, 2, 1, '[500000,310000]', 'aktif_cicilan', 'Cicilan ke-1 sudah masuk, sisa Bulan 2 Rp 310.000'),
+(2, 6, 2, 'Paket 3 Bulan', 3, '2026-11-02', '2027-02-01', 1, 150000.00, 427500.00, 577500.00, 577500.00, 0.00, 2, 2, '[377500,200000]', 'lunas', 'Lunas Paket 3 Bulan + Pendaftaran');
+
+INSERT INTO `pembayaran` (`no_kuitansi`, `siswa_id`, `langganan_paket_id`, `cicilan_ke`, `jenis_pembayaran`, `bulan`, `tahun`, `nominal`, `metode`, `tanggal_bayar`, `keterangan`, `status`, `created_by`) VALUES
+('KWT-202611-004', 1, 1, 1, 'paket_spp', 11, 2026, 500000.00, 'transfer', '2026-11-26', 'Cicilan ke-1 Paket 6 Bulan (Sisa Rp 310.000)', 'lunas', 2),
+('KWT-202611-005', 6, 2, 1, 'paket_spp', 11, 2026, 377500.00, 'transfer', '2026-11-02', 'Cicilan ke-1 Paket 3 Bulan + Pendaftaran', 'lunas', 2),
+('KWT-202612-002', 6, 2, 2, 'paket_spp', 12, 2026, 200000.00, 'tunai', '2026-12-01', 'Cicilan ke-2 Pelunasan Paket 3 Bulan', 'lunas', 2);
+
+INSERT INTO `kriteria_perkembangan` (`program_id`, `nama_kriteria`, `urutan`, `status`) VALUES
+(1, 'Pengenalan Huruf & Suku Kata', 1, 'aktif'),
+(1, 'Kelancaran Membaca Tanpa Mengeja', 2, 'aktif'),
+(1, 'Kerapian Menulis & Menyalin', 3, 'aktif'),
+(1, 'Konsentrasi Belajar', 4, 'aktif'),
+(1, 'Sikap & Keberanian', 5, 'aktif'),
+(2, 'Pengenalan Huruf & Suku Kata', 1, 'aktif'),
+(2, 'Kelancaran Membaca Tanpa Mengeja', 2, 'aktif'),
+(2, 'Konsentrasi Belajar', 3, 'aktif'),
+(2, 'Kemandirian', 4, 'aktif'),
+(2, 'Sikap & Antusiasme', 5, 'aktif'),
+(3, 'Pemahaman Konsep Materi', 1, 'aktif'),
+(3, 'Ketelitian Hitung & Soal Cerita', 2, 'aktif'),
+(3, 'Penyelesaian Tugas Mandiri', 3, 'aktif'),
+(3, 'Konsentrasi Belajar', 4, 'aktif'),
+(3, 'Keaktifan di Kelas', 5, 'aktif'),
+(4, 'Mengenal Huruf & Membaca Dasar', 1, 'aktif'),
+(4, 'Mengenal Angka & Berhitung', 2, 'aktif'),
+(4, 'Motorik Halus & Menulis', 3, 'aktif'),
+(4, 'Konsentrasi Belajar', 4, 'aktif'),
+(4, 'Kemandirian', 5, 'aktif');

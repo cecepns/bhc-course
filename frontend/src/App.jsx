@@ -15,8 +15,10 @@ import { MonitorHarianPage } from '@/pages/akademik/MonitorHarianPage';
 import { PerkembanganPage } from '@/pages/akademik/PerkembanganPage';
 import { LeaderboardGuruPage } from '@/pages/akademik/LeaderboardGuruPage';
 import { PembayaranPage } from '@/pages/keuangan/PembayaranPage';
+import { PaketSppPage } from '@/pages/keuangan/PaketSppPage';
 import { JatuhTempoPage } from '@/pages/keuangan/JatuhTempoPage';
 import { PengeluaranPage } from '@/pages/keuangan/PengeluaranPage';
+import { CashflowHarianPage } from '@/pages/keuangan/CashflowHarianPage';
 import { GajiGuruPage, RegisterGajiPage } from '@/pages/keuangan/GajiGuruPage';
 import { ModulPage } from '@/pages/keuangan/ModulPage';
 import { AsetModalPage, TargetBulananPage } from '@/pages/keuangan/TargetAsetPage';
@@ -82,8 +84,10 @@ export default function App() {
           <Route path="/akademik/leaderboard-guru" element={<ProtectedRoute roles={['owner', 'admin']}><LeaderboardGuruPage /></ProtectedRoute>} />
 
           <Route path="/keuangan/pembayaran" element={<ProtectedRoute roles={['owner', 'admin']}><PembayaranPage /></ProtectedRoute>} />
+          <Route path="/keuangan/paket-spp" element={<ProtectedRoute roles={['owner', 'admin']}><PaketSppPage /></ProtectedRoute>} />
           <Route path="/keuangan/jatuh-tempo" element={<ProtectedRoute roles={['owner', 'admin']}><JatuhTempoPage /></ProtectedRoute>} />
           <Route path="/keuangan/pengeluaran" element={<ProtectedRoute roles={['owner', 'admin']}><PengeluaranPage /></ProtectedRoute>} />
+          <Route path="/keuangan/cashflow-harian" element={<ProtectedRoute roles={['owner', 'admin']}><CashflowHarianPage /></ProtectedRoute>} />
           <Route path="/keuangan/gaji" element={<ProtectedRoute roles={['owner', 'admin']}><GajiGuruPage /></ProtectedRoute>} />
           <Route path="/keuangan/register-gaji" element={<ProtectedRoute roles={['owner', 'admin']}><RegisterGajiPage /></ProtectedRoute>} />
           <Route path="/keuangan/modul" element={<ProtectedRoute roles={['owner', 'admin']}><ModulPage /></ProtectedRoute>} />

@@ -27,6 +27,8 @@ import {
   MapPin,
   FileCheck2,
   UserCircle,
+  Layers,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { formatTanggalLengkap } from '@/utils/format';
@@ -67,8 +69,10 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
 
   const keuanganItems = [
     { to: '/keuangan/pembayaran', label: 'Pembayaran & Kuitansi', icon: Wallet },
+    { to: '/keuangan/paket-spp', label: 'Paket SPP & Cicilan', icon: Layers },
     { to: '/keuangan/jatuh-tempo', label: 'Rekap Jatuh Tempo SPP', icon: CalendarClock },
     { to: '/keuangan/pengeluaran', label: 'Pengeluaran Unit', icon: Receipt },
+    { to: '/keuangan/cashflow-harian', label: 'Cashflow Harian', icon: ArrowLeftRight },
     { to: '/keuangan/gaji', label: 'Rekap Gaji Guru', icon: Calculator },
     { to: '/keuangan/register-gaji', label: 'Register Gaji', icon: History },
     { to: '/keuangan/modul', label: 'Stok Modul & Piutang', icon: Package },
@@ -176,7 +180,7 @@ export function Layout({ children, title }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#261022] text-slate-200 flex flex-col transition-all duration-300 ease-in-out shrink-0 no-print ${
+        className={`fixed lg:sticky top-0 left-0 z-50 h-[100dvh] bg-[#261022] text-slate-200 flex flex-col transition-all duration-300 ease-in-out shrink-0 no-print ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${collapsedDesktop ? 'lg:w-20' : 'w-64'}`}
       >
@@ -190,9 +194,9 @@ export function Layout({ children, title }) {
             />
             {!collapsedDesktop && (
               <div className="min-w-0">
-                <p className="text-sm font-extrabold text-white truncate tracking-tight">Anak Hebat</p>
+                <p className="text-sm font-extrabold text-white truncate tracking-tight">Rumah Belajar</p>
                 <p className="text-[10px] text-pink-200/80 truncate uppercase tracking-wider font-semibold">
-                  Rumah Belajar
+                  Anak Hebat
                 </p>
               </div>
             )}
@@ -302,23 +306,32 @@ export function Layout({ children, title }) {
             <h1 className="text-base lg:text-lg font-bold text-slate-900 truncate">{title}</h1>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <span className="hidden md:inline text-xs font-medium text-slate-500">
               {formatTanggalLengkap(new Date())}
             </span>
-            <div className="flex items-center gap-2 pl-3 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-[#7C1248]/10 text-[#7C1248] flex items-center justify-center font-bold text-xs">
+            <div className="flex items-center gap-2 pl-2 sm:pl-3 border-l border-slate-200">
+              <div className="w-8 h-8 rounded-full bg-[#7C1248]/10 text-[#7C1248] flex items-center justify-center font-bold text-xs shrink-0">
                 {user?.nama?.[0]?.toUpperCase() || 'U'}
               </div>
               <div className="hidden sm:block text-left leading-tight">
                 <p className="text-xs font-bold text-slate-800">{user?.nama}</p>
                 <p className="text-[11px] text-slate-500">{roleBadgeLabel}</p>
               </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Keluar"
+                className="ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="sm:hidden">Keluar</span>
+              </button>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] w-full mx-auto print:p-0 print:max-w-none">{children}</main>
       </div>
     </div>
   );

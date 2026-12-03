@@ -10,6 +10,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet } from '@/utils/request';
 import { NAMA_BULAN, formatRupiah, formatTanggal } from '@/utils/format';
+import { printMonthlyReport } from '@/utils/printReport';
 
 export function OrtuKehadiranPage() {
   const [rows, setRows] = useState([]);
@@ -161,9 +162,14 @@ export function OrtuPerkembanganPage() {
       <PageHeader
         title="Monthly Report Perkembangan Belajar Anak"
         actions={
-          <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 no-print">
+          <button
+            type="button"
+            disabled={rows.length === 0}
+            onClick={() => printMonthlyReport(rows)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7C1248] hover:bg-[#640D39] disabled:opacity-50 text-white text-sm font-semibold no-print"
+          >
             <Printer className="w-4 h-4" />
-            Cetak Laporan
+            Cetak / Simpan PDF
           </button>
         }
       />
@@ -193,12 +199,15 @@ export function OrtuPerkembanganPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {ASPEK.map((a) => {
-                  const val = Number(r[a.key] || 0);
+                {(Array.isArray(r.detail_nilai) && r.detail_nilai.length > 0
+                  ? r.detail_nilai
+                  : ASPEK.map((a) => ({ kriteria: a.label, nilai: Number(r[a.key] || 0) }))
+                ).map((item, idx) => {
+                  const val = Number(item.nilai || 0);
                   return (
-                    <div key={a.key}>
+                    <div key={`${item.kriteria}-${idx}`}>
                       <div className="flex justify-between text-xs font-semibold mb-1">
-                        <span className="text-slate-700">{a.label}</span>
+                        <span className="text-slate-700">{item.kriteria}</span>
                         <span className="text-[#7C1248] tabular-nums">{val} / 5</span>
                       </div>
                       <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, FileText, Printer, MessageCircle, Trash2 } from 'lucide-react';
+import { Plus, FileText, Printer, MessageCircle, Trash2, SlidersHorizontal, X } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -14,14 +14,28 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost } from '@/utils/request';
 import { NAMA_BULAN, buildWhatsAppUrl } from '@/utils/format';
+import { printMonthlyReport } from '@/utils/printReport';
 
-const ASPEK = [
-  { key: 'nilai_membaca', label: 'Kelancaran Membaca / Berhitung' },
-  { key: 'nilai_pemahaman', label: 'Pemahaman Materi' },
-  { key: 'nilai_konsentrasi', label: 'Konsentrasi Belajar' },
-  { key: 'nilai_kemandirian', label: 'Kemandirian' },
-  { key: 'nilai_sikap', label: 'Sikap & Antusiasme' },
+const DEFAULT_KRITERIA = [
+  { kriteria: 'Kelancaran Membaca / Berhitung', nilai: 4 },
+  { kriteria: 'Pemahaman Materi', nilai: 4 },
+  { kriteria: 'Konsentrasi Belajar', nilai: 4 },
+  { kriteria: 'Kemandirian', nilai: 4 },
+  { kriteria: 'Sikap & Antusiasme', nilai: 5 },
 ];
+
+function getDetailItems(row) {
+  if (Array.isArray(row?.detail_nilai) && row.detail_nilai.length > 0) {
+    return row.detail_nilai;
+  }
+  return [
+    { kriteria: 'Kelancaran Membaca / Berhitung', nilai: Number(row?.nilai_membaca || 4) },
+    { kriteria: 'Pemahaman Materi', nilai: Number(row?.nilai_pemahaman || 4) },
+    { kriteria: 'Konsentrasi Belajar', nilai: Number(row?.nilai_konsentrasi || 4) },
+    { kriteria: 'Kemandirian', nilai: Number(row?.nilai_kemandirian || 4) },
+    { kriteria: 'Sikap & Antusiasme', nilai: Number(row?.nilai_sikap || 5) },
+  ];
+}
 
 export function PerkembanganPage() {
   const { user } = useAuth();
@@ -34,11 +48,14 @@ export function PerkembanganPage() {
   const [bulan, setBulan] = useState(now.getMonth() + 1);
   const [tahun, setTahun] = useState(now.getFullYear());
 
-  const [siswaList, setSiswaList] = useState([]);
-  const [guruList, setGuruList] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [previewRow, setPreviewRow] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const [kriteriaModal, setKriteriaModal] = useState(false);
+  const [selectedProgramId, setSelectedProgramId] = useState('');
+  const [programKriteria, setProgramKriteria] = useState([]);
+  const [savingKriteria, setSavingKriteria] = useState(false);
 
   const [form, setForm] = useState({
     siswa_id: '',
@@ -46,27 +63,10 @@ export function PerkembanganPage() {
     bulan: now.getMonth() + 1,
     tahun: now.getFullYear(),
     capaian_level: '',
-    nilai_membaca: 4,
-    nilai_pemahaman: 4,
-    nilai_konsentrasi: 4,
-    nilai_kemandirian: 4,
-    nilai_sikap: 5,
+    detail_nilai: DEFAULT_KRITERIA,
     catatan_perkembangan: '',
     rekomendasi_ortu: '',
   });
-
-  const loadRefs = useCallback(async () => {
-    try {
-      const [sRes, gRes] = await Promise.all([
-        requestGet(API_ENDPOINTS.SISWA.LIST, { limit: 100, status: 'aktif' }),
-        requestGet(API_ENDPOINTS.GURU.LIST, { limit: 100, status: 'aktif' }),
-      ]);
-      setSiswaList(sRes.data || []);
-      setGuruList(gRes.data || []);
-    } catch {
-      // Ignore
-    }
-  }, []);
 
   const fetchList = useCallback(
     async (page = 1, limit = pagination.limit) => {
@@ -91,12 +91,27 @@ export function PerkembanganPage() {
   );
 
   useEffect(() => {
-    loadRefs();
-  }, [loadRefs]);
-
-  useEffect(() => {
     fetchList(1, pagination.limit);
   }, [debouncedSearch, bulan, tahun]);
+
+  const handleSelectSiswa = async (siswaId, siswaObj) => {
+    setForm((f) => ({ ...f, siswa_id: siswaId }));
+    if (siswaObj?.program_id) {
+      try {
+        const res = await requestGet(API_ENDPOINTS.PERKEMBANGAN.KRITERIA, {
+          program_id: siswaObj.program_id,
+          status: 'aktif',
+          limit: 50,
+        });
+        const items = (res.data || []).map((k) => ({ kriteria: k.nama_kriteria, nilai: 4 }));
+        if (items.length > 0) {
+          setForm((f) => ({ ...f, siswa_id: siswaId, detail_nilai: items }));
+        }
+      } catch {
+        // Keep current criteria
+      }
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -110,6 +125,41 @@ export function PerkembanganPage() {
       toast.error(getErrorMessage(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const loadKriteriaProgram = async (progId) => {
+    setSelectedProgramId(progId);
+    if (!progId) {
+      setProgramKriteria([]);
+      return;
+    }
+    try {
+      const res = await requestGet(API_ENDPOINTS.PERKEMBANGAN.KRITERIA, { program_id: progId, limit: 50 });
+      setProgramKriteria((res.data || []).map((k) => k.nama_kriteria));
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  const handleSaveKriteriaBatch = async (e) => {
+    e.preventDefault();
+    if (!selectedProgramId) {
+      toast.error('Pilih program terlebih dahulu');
+      return;
+    }
+    setSavingKriteria(true);
+    try {
+      await requestPost(API_ENDPOINTS.PERKEMBANGAN.KRITERIA_BATCH, {
+        program_id: selectedProgramId,
+        items: programKriteria.filter((k) => k.trim()),
+      });
+      toast.success('Kriteria penilaian program disimpan');
+      setKriteriaModal(false);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSavingKriteria(false);
     }
   };
 
@@ -139,14 +189,9 @@ export function PerkembanganPage() {
       key: 'rata',
       label: 'Skor Rata-rata',
       render: (r) => {
-        const avg = (
-          (Number(r.nilai_membaca) +
-            Number(r.nilai_pemahaman) +
-            Number(r.nilai_konsentrasi) +
-            Number(r.nilai_kemandirian) +
-            Number(r.nilai_sikap)) /
-          5
-        ).toFixed(1);
+        const items = getDetailItems(r);
+        const total = items.reduce((acc, it) => acc + Number(it.nilai || 0), 0);
+        const avg = (total / Math.max(1, items.length)).toFixed(1);
         return <span className="font-extrabold text-[#7C1248] tabular-nums">{avg} / 5.0</span>;
       },
     },
@@ -191,18 +236,38 @@ export function PerkembanganPage() {
     <Layout title="Monthly Report Perkembangan Siswa">
       <PageHeader
         title="Monthly Report Perkembangan Siswa"
+        subtitle="Kriteria penilaian dapat disesuaikan per program dan tingkat belajar"
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              setForm((f) => ({ ...f, bulan, tahun, guru_id: user?.guru_id || guruList[0]?.id || '' }));
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
-          >
-            <Plus className="w-4 h-4" />
-            Buat Monthly Report
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setKriteriaModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              Kelola Kriteria Program
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setForm({
+                  siswa_id: '',
+                  guru_id: user?.guru_id || '',
+                  bulan,
+                  tahun,
+                  capaian_level: '',
+                  detail_nilai: DEFAULT_KRITERIA.map((d) => ({ ...d })),
+                  catatan_perkembangan: '',
+                  rekomendasi_ortu: '',
+                });
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+            >
+              <Plus className="w-4 h-4" />
+              Buat Monthly Report
+            </button>
+          </div>
         }
       />
 
@@ -237,8 +302,12 @@ export function PerkembanganPage() {
                 value={form.siswa_id}
                 isClearable={false}
                 placeholder="Cari nama siswa..."
-                mapOption={(s) => ({ value: s.id, label: `${s.nama_siswa} (${s.nis})`, data: s })}
-                onChange={(val) => setForm((f) => ({ ...f, siswa_id: val }))}
+                mapOption={(s) => ({
+                  value: s.id,
+                  label: `${s.nama_siswa} (${s.nama_program || s.nis})`,
+                  data: s,
+                })}
+                onChange={handleSelectSiswa}
               />
             </FormField>
             <FormField label="Guru Penilai" required>
@@ -266,20 +335,67 @@ export function PerkembanganPage() {
             />
           </FormField>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            {ASPEK.map((a) => (
-              <div key={a.key} className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-700">{a.label}</span>
-                <div className="w-24">
-                  <AppSelect
-                    value={form[a.key]}
-                    isSearchable={false}
-                    onChange={(val) => setForm((f) => ({ ...f, [a.key]: Number(val) }))}
-                    options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n} / 5` }))}
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700 uppercase">Kriteria Penilaian (Dapat Diubah)</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    detail_nilai: [...f.detail_nilai, { kriteria: '', nilai: 4 }],
+                  }))
+                }
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C1248] hover:underline"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Tambah Kriteria
+              </button>
+            </div>
+            <div className="space-y-2">
+              {form.detail_nilai.map((item, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nama kriteria penilaian..."
+                    className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                    value={item.kriteria}
+                    onChange={(e) => {
+                      const next = [...form.detail_nilai];
+                      next[idx].kriteria = e.target.value;
+                      setForm((f) => ({ ...f, detail_nilai: next }));
+                    }}
+                    required
                   />
+                  <div className="w-24 shrink-0">
+                    <AppSelect
+                      value={item.nilai}
+                      isSearchable={false}
+                      onChange={(val) => {
+                        const next = [...form.detail_nilai];
+                        next[idx].nilai = Number(val);
+                        setForm((f) => ({ ...f, detail_nilai: next }));
+                      }}
+                      options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n} / 5` }))}
+                    />
+                  </div>
+                  {form.detail_nilai.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((f) => ({
+                          ...f,
+                          detail_nilai: f.detail_nilai.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           <FormField label="Catatan Perkembangan Anak" required>
@@ -312,6 +428,75 @@ export function PerkembanganPage() {
         </form>
       </Modal>
 
+      {/* Modal Kelola Kriteria per Program */}
+      <Modal open={kriteriaModal} onClose={() => setKriteriaModal(false)} title="Atur Kriteria Penilaian per Program" size="md">
+        <form onSubmit={handleSaveKriteriaBatch} className="space-y-4">
+          <FormField label="Pilih Program Belajar" required>
+            <AsyncApiSelect
+              endpoint={API_ENDPOINTS.PROGRAM.LIST}
+              params={{ status: 'aktif' }}
+              value={selectedProgramId}
+              isClearable={false}
+              placeholder="Pilih program..."
+              mapOption={(p) => ({ value: p.id, label: p.nama_program, data: p })}
+              onChange={(val) => loadKriteriaProgram(val)}
+            />
+          </FormField>
+
+          {selectedProgramId && (
+            <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-bold text-slate-600 uppercase">Daftar Kriteria</span>
+                <button
+                  type="button"
+                  onClick={() => setProgramKriteria((prev) => [...prev, ''])}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C1248] hover:underline"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Tambah Kriteria
+                </button>
+              </div>
+              {programKriteria.length === 0 ? (
+                <p className="text-xs text-slate-400">Belum ada kriteria. Klik Tambah Kriteria.</p>
+              ) : (
+                programKriteria.map((nama, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-400 w-5">{idx + 1}.</span>
+                    <input
+                      type="text"
+                      className="flex-1 px-3 py-1.5 text-sm rounded-lg border border-slate-200 bg-white"
+                      value={nama}
+                      onChange={(e) => {
+                        const next = [...programKriteria];
+                        next[idx] = e.target.value;
+                        setProgramKriteria(next);
+                      }}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setProgramKriteria((prev) => prev.filter((_, i) => i !== idx))}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setKriteriaModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">
+              Batal
+            </button>
+            <button type="submit" disabled={savingKriteria || !selectedProgramId} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold disabled:opacity-60">
+              {savingKriteria ? 'Menyimpan...' : 'Simpan Kriteria Program'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Modal Preview Monthly Report Card */}
       <Modal
         open={Boolean(previewRow)}
@@ -323,11 +508,11 @@ export function PerkembanganPage() {
             <>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => printMonthlyReport(previewRow)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 no-print"
               >
                 <Printer className="w-4 h-4" />
-                Cetak Rapor
+                Cetak / Simpan PDF
               </button>
               {previewRow.no_hp_ortu && (
                 <a
@@ -371,12 +556,12 @@ export function PerkembanganPage() {
             </div>
 
             <div className="space-y-3">
-              {ASPEK.map((a) => {
-                const val = Number(previewRow[a.key] || 0);
+              {getDetailItems(previewRow).map((item, idx) => {
+                const val = Number(item.nilai || 0);
                 return (
-                  <div key={a.key}>
+                  <div key={`${item.kriteria}-${idx}`}>
                     <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                      <span className="text-slate-700">{a.label}</span>
+                      <span className="text-slate-700">{item.kriteria}</span>
                       <span className="text-[#7C1248] tabular-nums">{val} / 5</span>
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">

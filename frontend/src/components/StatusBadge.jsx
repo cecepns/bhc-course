@@ -13,6 +13,10 @@ const BADGE_STYLES = {
   pending: 'bg-amber-50 text-amber-700 border-amber-200',
   belum_bayar: 'bg-amber-50 text-amber-700 border-amber-200',
   belum_diproses: 'bg-amber-50 text-amber-700 border-amber-200',
+  aktif_cicilan: 'bg-amber-50 text-amber-700 border-amber-200',
+  cicilan: 'bg-amber-50 text-amber-700 border-amber-200',
+  paket_spp: 'bg-fuchsia-50 text-[#7C1248] border-fuchsia-200',
+  dibatalkan: 'bg-slate-100 text-slate-500 border-slate-200',
   izin: 'bg-sky-50 text-sky-700 border-sky-200',
   sakit: 'bg-amber-50 text-amber-700 border-amber-200',
   cuti: 'bg-slate-100 text-slate-600 border-slate-200',
@@ -32,6 +36,9 @@ const LABELS = {
   belum_diproses: 'Belum Diproses',
   baca: 'Kelas Baca',
   bimbel: 'Kelas Bimbel',
+  aktif_cicilan: 'Cicilan Berjalan',
+  cicilan: 'Cicilan Paket',
+  paket_spp: 'Paket SPP',
 };
 
 export function StatusBadge({ status, label }) {
