@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { BookOpenCheck, Download, Eye, FileText, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { BookOpenCheck, Copy, Download, Eye, FileText, MessageCircle, Pencil, Plus, Printer, Send, Trash2, Upload } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -8,12 +8,13 @@ import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
-import { AppSelect } from '@/components/AppSelect';
+import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
 import { useAuth } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
-import { formatTanggal, getAssetUrl } from '@/utils/format';
+import { buildWhatsAppUrl, formatTanggal, getAssetUrl } from '@/utils/format';
+import { printSopDokumen } from '@/utils/printReport';
 
 const KATEGORI_OPTIONS = [
   { value: 'guru', label: 'SOP Guru' },
@@ -59,10 +60,48 @@ function SopManager({ mode = 'kumpulan' }) {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [detailRow, setDetailRow] = useState(null);
+  const [sendRow, setSendRow] = useState(null);
+  const [sendForm, setSendForm] = useState({
+    siswa_id: '',
+    siswa_label: '',
+    nama_ortu: '',
+    no_hp: '',
+    pesan: '',
+  });
+  const [settings, setSettings] = useState({});
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ ...INITIAL_FORM, kategori: fixedKategori || 'guru' });
   const [lampiranFile, setLampiranFile] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const buildSopWaMessage = useCallback(
+    (sop, namaOrtu = '') => {
+      if (!sop) return '';
+      const lembaga = settings.nama_lembaga || 'Rumah Belajar Anak Hebat';
+      const sapaan = namaOrtu ? `Bapak/Ibu ${namaOrtu}` : 'Bapak/Ibu Orang Tua Siswa';
+      const lines = [
+        `Halo ${sapaan},`,
+        `Berikut kami sampaikan *${sop.judul}* dari *${lembaga}*:`,
+        '',
+      ];
+      if (sop.ringkasan) {
+        lines.push(`_${sop.ringkasan}_`, '');
+      }
+      lines.push(sop.isi_sop || '');
+      if (sop.lampiran) {
+        lines.push('', `Lampiran SOP: ${getAssetUrl(sop.lampiran)}`);
+      }
+      lines.push('', `Terima kasih atas perhatian dan kerja samanya.`, `${lembaga}`);
+      return lines.join('\n');
+    },
+    [settings.nama_lembaga]
+  );
+
+  useEffect(() => {
+    requestGet(API_ENDPOINTS.PENGATURAN)
+      .then((res) => setSettings(res.data || {}))
+      .catch(() => {});
+  }, []);
 
   const fetchList = useCallback(
     async (page = 1, limit = pagination.limit) => {
@@ -95,6 +134,34 @@ function SopManager({ mode = 'kumpulan' }) {
     setForm({ ...INITIAL_FORM, kategori: fixedKategori || kategoriFilter || 'guru' });
     setLampiranFile(null);
     setModalOpen(true);
+  };
+
+  const openSendModal = (row) => {
+    setSendRow(row);
+    setSendForm({
+      siswa_id: '',
+      siswa_label: '',
+      nama_ortu: '',
+      no_hp: '',
+      pesan: buildSopWaMessage(row, ''),
+    });
+  };
+
+  const handleCopyText = async (text, label = 'Teks SOP') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} berhasil disalin! Siap ditempel di WhatsApp.`);
+    } catch {
+      toast.error('Gagal menyalin teks');
+    }
+  };
+
+  const handleSendWhatsApp = () => {
+    if (!sendForm.no_hp || !String(sendForm.no_hp).trim()) {
+      toast.error('Pilih siswa atau masukkan nomor WhatsApp orang tua terlebih dahulu');
+      return;
+    }
+    window.open(buildWhatsAppUrl(sendForm.no_hp, sendForm.pesan), '_blank', 'noopener,noreferrer');
   };
 
   const openEdit = (row) => {
@@ -213,6 +280,15 @@ function SopManager({ mode = 'kumpulan' }) {
             <>
               <button
                 type="button"
+                onClick={() => openSendModal(r)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold"
+                title="Kirim SOP ke Orang Tua via WhatsApp"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                Kirim ke Ortu
+              </button>
+              <button
+                type="button"
                 onClick={() => openEdit(r)}
                 className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
               >
@@ -317,6 +393,143 @@ function SopManager({ mode = 'kumpulan' }) {
                 </a>
               </div>
             )}
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => handleCopyText(buildSopWaMessage(detailRow, ''), 'Teks SOP')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Salin Teks
+              </button>
+              <button
+                type="button"
+                onClick={() => printSopDokumen(detailRow, settings)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Cetak / Simpan PDF
+              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = detailRow;
+                    setDetailRow(null);
+                    openSendModal(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Kirim ke Ortu (WA)
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal Kirim SOP ke Orang Tua via WhatsApp */}
+      <Modal
+        open={Boolean(sendRow)}
+        onClose={() => setSendRow(null)}
+        title={`Kirim SOP ke Orang Tua • ${sendRow?.judul || ''}`}
+        size="lg"
+      >
+        {sendRow && (
+          <div className="space-y-4">
+            <FormField label="Pilih Siswa / Orang Tua Terdaftar (Opsional)">
+              <AsyncApiSelect
+                endpoint={API_ENDPOINTS.SISWA.LIST}
+                params={{ status: 'aktif' }}
+                value={sendForm.siswa_id}
+                selectedLabel={sendForm.siswa_label}
+                placeholder="Cari nama siswa atau orang tua..."
+                mapOption={(s) => ({
+                  value: s.id,
+                  label: `${s.nama_siswa} • Ortu: ${s.nama_ortu || '-'} (${s.no_hp_ortu || 'Belum ada HP'})`,
+                  data: s,
+                })}
+                onChange={(val, s) => {
+                  const namaOrtu = s?.nama_ortu || '';
+                  setSendForm((f) => ({
+                    ...f,
+                    siswa_id: val || '',
+                    siswa_label: s
+                      ? `${s.nama_siswa} • Ortu: ${s.nama_ortu || '-'} (${s.no_hp_ortu || 'Belum ada HP'})`
+                      : '',
+                    nama_ortu: namaOrtu,
+                    no_hp: s?.no_hp_ortu || f.no_hp,
+                    pesan: buildSopWaMessage(sendRow, namaOrtu),
+                  }));
+                }}
+              />
+            </FormField>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Nama Orang Tua / Wali">
+                <input
+                  type="text"
+                  className={inputClass}
+                  placeholder="Contoh: Bunda Rina"
+                  value={sendForm.nama_ortu}
+                  onChange={(e) => {
+                    const namaOrtu = e.target.value;
+                    setSendForm((f) => ({
+                      ...f,
+                      nama_ortu: namaOrtu,
+                      pesan: buildSopWaMessage(sendRow, namaOrtu),
+                    }));
+                  }}
+                />
+              </FormField>
+              <FormField label="No. WhatsApp Orang Tua" required>
+                <input
+                  type="text"
+                  className={inputClass}
+                  placeholder="0812... atau 62812..."
+                  value={sendForm.no_hp}
+                  onChange={(e) => setSendForm((f) => ({ ...f, no_hp: e.target.value }))}
+                />
+              </FormField>
+            </div>
+
+            <FormField label="Preview & Edit Pesan WhatsApp">
+              <textarea
+                rows={8}
+                className={inputClass}
+                value={sendForm.pesan}
+                onChange={(e) => setSendForm((f) => ({ ...f, pesan: e.target.value }))}
+              />
+            </FormField>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => handleCopyText(sendForm.pesan, 'Pesan SOP')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Salin Pesan (Untuk Grup WA)
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSendRow(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendWhatsApp}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+                >
+                  <Send className="w-4 h-4" />
+                  Kirim via WhatsApp
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </Modal>

@@ -688,3 +688,50 @@ export function printNotulensiRapat(rapat, settings = {}) {
 
   openPrintIframe(`Notulensi_Rapat_${bulanNama}_${rapat.tahun}`, html);
 }
+
+export function printSopDokumen(sop, settings = {}) {
+  if (!sop) return;
+  const kategoriMap = {
+    guru: 'SOP UNTUK GURU',
+    ortu: 'SOP UNTUK ORANG TUA',
+    umum: 'SOP UMUM / OPERASIONAL',
+  };
+  const kategoriLabel = kategoriMap[sop.kategori] || 'STANDAR OPERASIONAL PROSEDUR';
+
+  const html = `
+    <div class="page">
+      ${getKopSuratHtml(settings)}
+
+      <div class="doc-header">
+        <div class="doc-title">${escapeHtml(sop.judul)}</div>
+        <div class="doc-sub">${kategoriLabel} • Urutan #${escapeHtml(sop.urutan || 1)} • Diperbarui ${escapeHtml(formatTanggal(sop.updated_at || sop.created_at))}</div>
+      </div>
+
+      ${
+        sop.ringkasan
+          ? `<div style="border:1px solid #f3d0e0;background:#fdf2f8;border-radius:8px;padding:12px;margin-bottom:14px;font-weight:600;color:#4c0d2e;">
+               ${escapeHtml(sop.ringkasan)}
+             </div>`
+          : ''
+      }
+
+      <h3 class="section-title">Ketentuan &amp; Prosedur Pelaksanaan</h3>
+      <div style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;white-space:pre-line;line-height:1.7;">${escapeHtml(sop.isi_sop)}</div>
+
+      <div class="signatures">
+        <div class="sig-box">
+          <div>Diterbitkan Oleh,</div>
+          <div class="sig-space"></div>
+          <div class="sig-name">Admin Lembaga</div>
+        </div>
+        <div class="sig-box">
+          <div>Mengetahui, Owner</div>
+          <div class="sig-space"></div>
+          <div class="sig-name">${escapeHtml(settings.nama_owner || 'Rumah Belajar Anak Hebat')}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  openPrintIframe(`SOP_${String(sop.judul || 'Dokumen').replace(/\s+/g, '_')}`, html);
+}
