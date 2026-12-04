@@ -173,7 +173,7 @@ export function OrtuPembayaranPage() {
         <button
           type="button"
           onClick={() => setKuitansiRow(r)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-50 text-[#7C1248] text-xs font-semibold"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-[#EA580C] text-xs font-semibold"
         >
           <Receipt className="w-3.5 h-3.5" />
           Lihat
@@ -226,7 +226,7 @@ export function OrtuPerkembanganPage() {
             type="button"
             disabled={rows.length === 0}
             onClick={() => printMonthlyReport(rows)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7C1248] hover:bg-[#640D39] disabled:opacity-50 text-white text-sm font-semibold no-print"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-sm font-semibold no-print"
           >
             <Printer className="w-4 h-4" />
             Cetak / Simpan PDF
@@ -246,7 +246,7 @@ export function OrtuPerkembanganPage() {
             <div key={r.id} className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
                 <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-pink-50 text-[#7C1248] text-xs font-bold">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-50 text-[#EA580C] text-xs font-bold">
                     {NAMA_BULAN[r.bulan - 1]} {r.tahun}
                   </span>
                   <h3 className="text-lg font-extrabold text-slate-900 mt-1.5">{r.nama_siswa}</h3>
@@ -254,7 +254,7 @@ export function OrtuPerkembanganPage() {
                 </div>
                 <div className="sm:text-right">
                   <p className="text-xs font-semibold text-slate-400 uppercase">Capaian Level</p>
-                  <p className="text-sm font-bold text-[#7C1248] mt-0.5">{r.capaian_level}</p>
+                  <p className="text-sm font-bold text-[#EA580C] mt-0.5">{r.capaian_level}</p>
                 </div>
               </div>
 
@@ -268,10 +268,10 @@ export function OrtuPerkembanganPage() {
                     <div key={`${item.kriteria}-${idx}`}>
                       <div className="flex justify-between text-xs font-semibold mb-1">
                         <span className="text-slate-700">{item.kriteria}</span>
-                        <span className="text-[#7C1248] tabular-nums">{val} / 5</span>
+                        <span className="text-[#EA580C] tabular-nums">{val} / 5</span>
                       </div>
                       <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full bg-[#7C1248] rounded-full" style={{ width: `${(val / 5) * 100}%` }} />
+                        <div className="h-full bg-[#EA580C] rounded-full" style={{ width: `${(val / 5) * 100}%` }} />
                       </div>
                     </div>
                   );

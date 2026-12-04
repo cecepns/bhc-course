@@ -1,6 +1,7 @@
+import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, BookMarked } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -9,7 +10,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect } from '@/components/AppSelect';
-import { JENJANG_FILTER_OPTIONS, JENJANG_OPTIONS } from '@/utils/options';
+import { useJenjangMapel } from '@/hooks/useJenjangMapel';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
@@ -28,6 +29,7 @@ const INITIAL_FORM = {
 };
 
 export function ProgramPage() {
+  const { jenjangMapelOptions, jenjangMapelFilterOptions } = useJenjangMapel();
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -159,7 +161,7 @@ export function ProgramPage() {
     {
       key: 'biaya_spp',
       label: 'SPP / Bulan',
-      render: (r) => <span className="font-bold text-[#7C1248] tabular-nums">{formatRupiah(r.biaya_spp)}</span>,
+      render: (r) => <span className="font-bold text-[#EA580C] tabular-nums">{formatRupiah(r.biaya_spp)}</span>,
     },
     { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     {
@@ -169,7 +171,7 @@ export function ProgramPage() {
       cellClassName: 'text-right whitespace-nowrap',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <button type="button" onClick={() => openEdit(r)} className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50">
+          <button type="button" onClick={() => openEdit(r)} className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50">
             <Pencil className="w-4 h-4" />
           </button>
           <button type="button" onClick={() => handleDelete(r)} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50">
@@ -185,14 +187,23 @@ export function ProgramPage() {
       <PageHeader
         title="Program & Master Biaya"
         actions={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
-          >
-            <Plus className="w-4 h-4" />
-            Tambah Program
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/master/jenjang-mapel"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+            >
+              <BookMarked className="w-4 h-4 text-[#EA580C]" />
+              Kelola Jenjang &amp; Mapel
+            </Link>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
+            >
+              <Plus className="w-4 h-4" />
+              Tambah Program
+            </button>
+          </div>
         }
       />
 
@@ -207,7 +218,7 @@ export function ProgramPage() {
         searchPlaceholder="Cari kode atau nama program..."
         filters={
           <div className="w-48">
-            <AppSelect options={JENJANG_FILTER_OPTIONS} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
+            <AppSelect options={jenjangMapelFilterOptions} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
           </div>
         }
         pagination={pagination}
@@ -255,7 +266,7 @@ export function ProgramPage() {
             </FormField>
             <FormField label="Jenjang / Mata Pelajaran" required>
               <AppSelect
-                options={JENJANG_OPTIONS}
+                options={jenjangMapelOptions}
                 value={form.jenjang}
                 onChange={(val) => setForm((f) => ({ ...f, jenjang: val }))}
               />
@@ -299,7 +310,7 @@ export function ProgramPage() {
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">
               Batal
             </button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
               {saving ? 'Menyimpan...' : 'Simpan'}
             </button>
           </div>

@@ -10,6 +10,7 @@ USE `bimbel_anak_hebat`;
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `jadwal_pengganti`;
+DROP TABLE IF EXISTS `jenjang_mapel`;
 DROP TABLE IF EXISTS `trial_class`;
 DROP TABLE IF EXISTS `materi_bank_soal`;
 DROP TABLE IF EXISTS `catatan_rapat`;
@@ -76,7 +77,19 @@ CREATE TABLE `karyawan_guru` (
   FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Tabel Program / Mata Pelajaran & Master Biaya
+-- 3. Tabel Master Jenjang & Mata Pelajaran
+CREATE TABLE `jenjang_mapel` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `nama` VARCHAR(80) NOT NULL UNIQUE,
+  `tipe` ENUM('jenjang', 'mapel') NOT NULL DEFAULT 'jenjang',
+  `deskripsi` VARCHAR(255) NULL,
+  `urutan` INT NOT NULL DEFAULT 1,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3b. Tabel Program / Mata Pelajaran & Master Biaya
 CREATE TABLE `program` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
   `kode` VARCHAR(30) NOT NULL UNIQUE,
@@ -594,6 +607,17 @@ INSERT INTO `karyawan_guru` (`id`, `user_id`, `nip`, `nama`, `jabatan`, `no_hp`,
 (2, 4, 'GRU-002', 'Kak Bagas Pratama', 'Guru Bimbel SD', '6281234567803', 'Jl. Kenanga No. 8', 'harian', 85000.00, '2025-06-15', 'aktif'),
 (3, NULL, 'GRU-003', 'Kak Nadya Putri', 'Guru Kelas Baca & Calistung', '6281234567804', 'Jl. Anggrek No. 5', 'per_pertemuan', 35000.00, '2026-01-10', 'aktif');
 
+INSERT INTO `jenjang_mapel` (`nama`, `tipe`, `deskripsi`, `urutan`, `status`) VALUES
+('TK', 'jenjang', 'Pendidikan Anak Usia Dini / Taman Kanak-Kanak', 1, 'aktif'),
+('TK-SD', 'jenjang', 'Program gabungan TK hingga Sekolah Dasar', 2, 'aktif'),
+('SD', 'jenjang', 'Sekolah Dasar (Kelas 1 - 6)', 3, 'aktif'),
+('SMP', 'jenjang', 'Sekolah Menengah Pertama (Kelas 7 - 9)', 4, 'aktif'),
+('SMA', 'jenjang', 'Sekolah Menengah Atas (Kelas 10 - 12)', 5, 'aktif'),
+('TK-SMA', 'jenjang', 'Semua Jenjang (TK - SMA)', 6, 'aktif'),
+('Bahasa Inggris', 'mapel', 'Kursus Bahasa Inggris (Speaking, Grammar, Vocabulary)', 7, 'aktif'),
+('Matematika', 'mapel', 'Kursus Matematika & Berhitung', 8, 'aktif'),
+('Baca Tulis', 'mapel', 'Membaca, Menulis & Calistung Dasar', 9, 'aktif');
+
 INSERT INTO `program` (`id`, `kode`, `nama_program`, `kategori`, `jenjang`, `kapasitas_default`, `biaya_daftar`, `biaya_spp`, `deskripsi`, `status`) VALUES
 (1, 'AHE-BT3', 'Baca Tulis AHE 3x Seminggu', 'baca', 'TK-SD', 5, 150000.00, 225000.00, 'Program membaca metode AHE 3 kali pertemuan per minggu (maks 5 siswa/kelas)', 'aktif'),
 (2, 'AHE-BT2', 'Baca Tulis AHE 2x Seminggu', 'baca', 'TK-SD', 5, 150000.00, 175000.00, 'Program membaca metode AHE 2 kali pertemuan per minggu (maks 5 siswa/kelas)', 'aktif'),
@@ -687,11 +711,11 @@ INSERT INTO `transaksi_modul` (`modul_id`, `siswa_id`, `jenis`, `jumlah`, `total
 (2, 1, 'keluar', 1, 25000.00, 'piutang', '2026-11-26', 'Pengambilan modul Level 2 oleh Alif (belum dibayar)');
 
 INSERT INTO `pengaturan_sistem` (`kunci`, `nilai`, `deskripsi`) VALUES
-('nama_lembaga', 'Rumah Belajar Anak Hebat', 'Nama lembaga bimbel'),
-('alamat_lembaga', 'Jl. Pendidikan No. 10, Magetan', 'Alamat lengkap lembaga'),
+('nama_lembaga', 'BHC COURSE', 'Nama lembaga bimbel'),
+('alamat_lembaga', 'Dusun Krajan, Blok C, RT.003/RW.024, Krajang, Wonorejo, Kec. Kencong, Kabupaten Jember, Jawa Timur 68167', 'Alamat lengkap lembaga'),
 ('no_hp_lembaga', '6287868365496', 'Nomor WhatsApp resmi admin lembaga'),
-('lokasi_lat', '-7.651234', 'Latitude titik pusat absensi GPS guru'),
-('lokasi_lng', '111.331234', 'Longitude titik pusat absensi GPS guru'),
+('lokasi_lat', '-8.2846875', 'Latitude titik pusat absensi GPS guru'),
+('lokasi_lng', '113.3853125', 'Longitude titik pusat absensi GPS guru'),
 ('radius_meter', '150', 'Radius maksimal absensi guru dalam meter'),
 ('jam_masuk_baku', '08:00', 'Jam masuk standar guru (HH:mm)'),
 ('jam_pulang_baku', '16:00', 'Jam pulang standar guru (HH:mm)'),
@@ -699,9 +723,9 @@ INSERT INTO `pengaturan_sistem` (`kunci`, `nilai`, `deskripsi`) VALUES
 ('bank_nama', 'BCA', 'Nama bank pembayaran transfer'),
 ('bank_atas_nama', 'Irma Indriani', 'Nama pemilik rekening'),
 ('bank_no_rek', '1970542236', 'Nomor rekening bank'),
-('template_tagihan_wa', 'Assalamu’alaikum Ayah/Bunda 🙏\n\nKami ingin mengingatkan pembayaran SPP bulan {bulan} atas nama Ananda {nama_siswa}. Pembayaran SPP dilakukan setiap tanggal {tanggal_jatuh_tempo} sesuai tanggal mulai Ananda belajar di Rumah Belajar Anak Hebat.\nMohon kesediaan Bapak/Ibu untuk melakukan pembayaran sesuai jadwal, ya. 🙏\n\nNominal Tagihan: {nominal}\n\nPembayaran dapat dilakukan melalui :\n👉Transfer {bank_nama} a/n\n{bank_atas_nama}\nNo. Rek : {bank_no_rek}\n👉Pembayaran tunai di Rumah Belajar.\n\nTerima kasih atas perhatian dan kerja sama Bapak/Ibu.', 'Template pesan WhatsApp tagihan SPP jatuh tempo'),
-('template_kuitansi_wa', 'Assalamu’alaikum Ayah/Bunda 🙏\n\nTerima kasih, pembayaran SPP Ananda {nama_siswa} telah kami terima.\n\n📄 No. Kuitansi: {no_kuitansi}\n📅 Bulan/Tahun: {bulan} {tahun}\n💰 Nominal: {nominal}\n💳 Metode: {metode}\n✅ Status: LUNAS ({tanggal_bayar})\n\nSemoga Ananda semakin semangat belajar di Rumah Belajar Anak Hebat 🌟', 'Template pesan WhatsApp kuitansi pembayaran lunas'),
-('menu_sidebar_guru', '{"absensi":true,"jadwal":true,"monitor_harian":true,"perkembangan":true,"izin":true,"slip_gaji":true}', 'Konfigurasi menu sidebar role guru'),
+('template_tagihan_wa', 'Assalamu’alaikum Ayah/Bunda 🙏\n\nKami ingin mengingatkan pembayaran SPP bulan {bulan} atas nama Ananda {nama_siswa}. Pembayaran SPP dilakukan setiap tanggal {tanggal_jatuh_tempo} sesuai tanggal mulai Ananda belajar di BHC COURSE.\nMohon kesediaan Bapak/Ibu untuk melakukan pembayaran sesuai jadwal, ya. 🙏\n\nNominal Tagihan: {nominal}\n\nPembayaran dapat dilakukan melalui :\n👉Transfer {bank_nama} a/n\n{bank_atas_nama}\nNo. Rek : {bank_no_rek}\n👉Pembayaran tunai di BHC COURSE.\n\nTerima kasih atas perhatian dan kerja sama Bapak/Ibu.', 'Template pesan WhatsApp tagihan SPP jatuh tempo'),
+('template_kuitansi_wa', 'Assalamu’alaikum Ayah/Bunda 🙏\n\nTerima kasih, pembayaran SPP Ananda {nama_siswa} telah kami terima.\n\n📄 No. Kuitansi: {no_kuitansi}\n📅 Bulan/Tahun: {bulan} {tahun}\n💰 Nominal: {nominal}\n💳 Metode: {metode}\n✅ Status: LUNAS ({tanggal_bayar})\n\nSemoga Ananda semakin semangat belajar di BHC COURSE 🌟', 'Template pesan WhatsApp kuitansi pembayaran lunas'),
+('menu_sidebar_guru', '{"absensi":true,"jadwal":true,"monitor_harian":true,"perkembangan":true,"izin":true}', 'Konfigurasi menu sidebar role guru'),
 ('menu_sidebar_koordinator', '{"dashboard":true,"siswa":true,"jadwal":true,"monitor_harian":true,"absensi_guru":true}', 'Konfigurasi menu sidebar koordinator');
 
 INSERT INTO `hari_libur` (`tanggal`, `keterangan`) VALUES

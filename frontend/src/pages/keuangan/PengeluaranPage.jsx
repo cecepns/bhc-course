@@ -113,7 +113,7 @@ export function PengeluaranPage() {
       <PageHeader
         title="Pengeluaran Unit Operasional"
         actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
             <Plus className="w-4 h-4" />
             Catat Pengeluaran
           </button>
@@ -166,7 +166,7 @@ export function PengeluaranPage() {
           </FormField>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
           </div>
         </form>
       </Modal>

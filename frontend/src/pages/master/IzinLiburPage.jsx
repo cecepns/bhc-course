@@ -207,7 +207,7 @@ export function HariLiburPage() {
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Tambah Hari Libur
@@ -234,7 +234,7 @@ export function HariLiburPage() {
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">
               Batal
             </button>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+            <button type="submit" className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
               Simpan
             </button>
           </div>

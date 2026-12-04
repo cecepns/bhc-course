@@ -182,7 +182,7 @@ export function MonitorHarianPage() {
           <button
             type="button"
             onClick={() => openDetail(r.id)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
             title="Lihat Detail"
           >
             <Eye className="w-4 h-4" />
@@ -228,7 +228,7 @@ export function MonitorHarianPage() {
               });
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Catat Sesi Hari Ini
@@ -420,7 +420,7 @@ export function MonitorHarianPage() {
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">
               Batal
             </button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
               {saving ? 'Menyimpan...' : 'Simpan Monitor'}
             </button>
           </div>

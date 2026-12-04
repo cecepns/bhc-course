@@ -9,9 +9,11 @@ function escapeHtml(str) {
 }
 
 function getKopSuratHtml(settings = {}) {
-  const logoUrl = `${window.location.origin}/logo.jpeg`;
-  const nama = escapeHtml(settings.nama_lembaga || 'RUMAH BELAJAR ANAK HEBAT').toUpperCase();
-  const alamat = escapeHtml(settings.alamat_lembaga || 'Jl. Pendidikan No. 10, Magetan');
+  const logoUrl = `${window.location.origin}/logo.png`;
+  const nama = escapeHtml(settings.nama_lembaga || 'BHC COURSE').toUpperCase();
+  const alamat = escapeHtml(
+    settings.alamat_lembaga || 'Dusun Krajan, Blok C, RT.003/RW.024, Wonorejo, Kec. Kencong, Kab. Jember, Jawa Timur 68167'
+  );
   const wa = escapeHtml(settings.no_hp_lembaga || '0878-6836-5496');
 
   return `
@@ -70,12 +72,13 @@ function openPrintIframe(documentTitle, bodyHtml) {
         .kop-logo {
           width: 64px;
           height: 64px;
-          object-fit: cover;
+          object-fit: contain;
+          background: #ffffff;
           border-radius: 10px;
           border: 1px solid #e2e8f0;
         }
         .kop-text { flex: 1; text-align: center; padding-right: 64px; }
-        .kop-title { font-size: 18px; font-weight: 800; color: #7c1248; letter-spacing: 0.4px; }
+        .kop-title { font-size: 18px; font-weight: 800; color: #ea580c; letter-spacing: 0.4px; }
         .kop-sub { font-size: 11px; color: #475569; margin-top: 2px; }
         .doc-header { text-align: center; margin-bottom: 18px; }
         .doc-title { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #0f172a; }
@@ -96,7 +99,7 @@ function openPrintIframe(documentTitle, bodyHtml) {
         .summary-val { font-size: 14px; font-weight: 800; margin-top: 4px; color: #0f172a; font-variant-numeric: tabular-nums; }
         .text-green { color: #047857; }
         .text-red { color: #be123c; }
-        .text-brand { color: #7c1248; }
+        .text-brand { color: #ea580c; }
         h3.section-title {
           font-size: 12px;
           font-weight: 800;
@@ -132,7 +135,7 @@ function openPrintIframe(documentTitle, bodyHtml) {
           color: #0f172a;
         }
         .highlight-box {
-          border: 1.5px solid #7c1248;
+          border: 1.5px solid #ea580c;
           background: #fdf2f8;
           border-radius: 8px;
           padding: 12px 16px;
@@ -177,7 +180,7 @@ function openPrintIframe(documentTitle, bodyHtml) {
         .sig-space { height: 54px; }
         .sig-name { font-weight: 700; border-top: 1px solid #334155; padding-top: 4px; }
         .bar-wrap { width: 100%; height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
-        .bar-fill { height: 100%; background: #7c1248; }
+        .bar-fill { height: 100%; background: #ea580c; }
       </style>
     </head>
     <body>${bodyHtml}</body>
@@ -284,7 +287,7 @@ export function printLabaRugiReport(data, settings = {}, ownerName = 'Irma Indri
 
       <div class="highlight-box">
         <span style="font-size:13px;font-weight:800;">LABA / RUGI BERSIH (${bulanNama.toUpperCase()} ${tahun})</span>
-        <span style="font-size:16px;font-weight:800;color:#7c1248;">${formatRupiah(data.laba_bersih)} (${data.margin_persen}%)</span>
+        <span style="font-size:16px;font-weight:800;color:#ea580c;">${formatRupiah(data.laba_bersih)} (${data.margin_persen}%)</span>
       </div>
 
       <h3 class="section-title">B. Rekapitulasi Tren 6 Bulan Terakhir</h3>
@@ -379,7 +382,7 @@ export function printMonthlyReport(items, settings = {}) {
 
           <div class="highlight-box" style="margin-top:0;">
             <div>
-              <div style="font-size:10px;font-weight:800;color:#7c1248;text-transform:uppercase;">Capaian Level / Materi Bulan Ini</div>
+              <div style="font-size:10px;font-weight:800;color:#ea580c;text-transform:uppercase;">Capaian Level / Materi Bulan Ini</div>
               <div style="font-size:13px;font-weight:800;margin-top:2px;">${escapeHtml(r.capaian_level)}</div>
             </div>
           </div>
@@ -417,7 +420,7 @@ export function printMonthlyReport(items, settings = {}) {
             <div class="sig-box">
               <div>Guru Pembimbing</div>
               <div class="sig-space"></div>
-              <div class="sig-name">${escapeHtml(r.nama_guru || 'Guru AHE')}</div>
+              <div class="sig-name">${escapeHtml(r.nama_guru || 'Guru BHC COURSE')}</div>
             </div>
           </div>
         </div>
@@ -437,7 +440,7 @@ export function printSlipGaji(slip, settings = {}) {
     <div class="page">
       ${getKopSuratHtml(settings)}
       <div class="doc-header">
-        <div class="doc-title">Slip Gaji Pengajar / Karyawan</div>
+        <div class="doc-title">Slip Honor Tentor / Pengajar</div>
         <div class="doc-meta">No. Slip: ${escapeHtml(slip.no_slip)} &bull; Periode: ${bulanNama} ${slip.tahun}</div>
       </div>
 
@@ -486,7 +489,7 @@ export function printSlipGaji(slip, settings = {}) {
         <div class="sig-box">
           <div>Admin Keuangan,</div>
           <div class="sig-space"></div>
-          <div class="sig-name">Rumah Belajar Anak Hebat</div>
+          <div class="sig-name">BHC COURSE</div>
         </div>
       </div>
     </div>
@@ -495,7 +498,7 @@ export function printSlipGaji(slip, settings = {}) {
   openPrintIframe(`Slip_Gaji_${slip.no_slip}`, html);
 }
 
-export function printKuitansiHtml(pembayaran, settings = {}, namaPenerima = 'Admin Anak Hebat') {
+export function printKuitansiHtml(pembayaran, settings = {}, namaPenerima = 'Admin BHC COURSE') {
   if (!pembayaran) return;
   const namaBulan = pembayaran.bulan ? NAMA_BULAN[Number(pembayaran.bulan) - 1] : '';
   const jenisLabel = String(pembayaran.jenis_pembayaran || 'SPP').toUpperCase();
@@ -627,7 +630,7 @@ export function printCashflowHarianReport({ summary, rekap_harian = [] }, settin
         <div class="sig-box">
           <div>Mengetahui, Owner</div>
           <div class="sig-space"></div>
-          <div class="sig-name">Rumah Belajar Anak Hebat</div>
+          <div class="sig-name">BHC COURSE</div>
         </div>
       </div>
     </div>
@@ -675,7 +678,7 @@ export function printNotulensiRapat(rapat, settings = {}) {
         <div class="sig-box">
           <div>Notulis / Admin,</div>
           <div class="sig-space"></div>
-          <div class="sig-name">Admin Rumah Belajar</div>
+          <div class="sig-name">Admin BHC COURSE</div>
         </div>
         <div class="sig-box">
           <div>Pimpinan Rapat,</div>
@@ -709,7 +712,7 @@ export function printSopDokumen(sop, settings = {}) {
 
       ${
         sop.ringkasan
-          ? `<div style="border:1px solid #f3d0e0;background:#fdf2f8;border-radius:8px;padding:12px;margin-bottom:14px;font-weight:600;color:#4c0d2e;">
+          ? `<div style="border:1px solid #fde68a;background:#fffbeb;border-radius:8px;padding:12px;margin-bottom:14px;font-weight:600;color:#9a3412;">
                ${escapeHtml(sop.ringkasan)}
              </div>`
           : ''
@@ -727,7 +730,7 @@ export function printSopDokumen(sop, settings = {}) {
         <div class="sig-box">
           <div>Mengetahui, Owner</div>
           <div class="sig-space"></div>
-          <div class="sig-name">${escapeHtml(settings.nama_owner || 'Rumah Belajar Anak Hebat')}</div>
+          <div class="sig-name">${escapeHtml(settings.nama_owner || 'BHC COURSE')}</div>
         </div>
       </div>
     </div>

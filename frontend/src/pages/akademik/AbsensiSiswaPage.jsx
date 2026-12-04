@@ -305,7 +305,7 @@ export function AbsensiSiswaPage() {
           <button
             type="button"
             onClick={() => openEdit(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
             title="Edit Jam Datang / Pulang"
           >
             <Pencil className="w-4 h-4" />
@@ -331,7 +331,7 @@ export function AbsensiSiswaPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Catat Jam Siswa
@@ -531,7 +531,7 @@ export function AbsensiSiswaPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <Clock className="w-4 h-4" />
               {saving ? 'Menyimpan...' : 'Simpan Absensi'}

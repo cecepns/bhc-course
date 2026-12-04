@@ -69,7 +69,7 @@ export function LeaderboardGuruPage() {
                         ? 'bg-amber-100 text-amber-700'
                         : idx === 1
                         ? 'bg-slate-200 text-slate-700'
-                        : 'bg-pink-50 text-[#7C1248]'
+                        : 'bg-amber-50 text-[#EA580C]'
                     }`}
                   >
                     {idx === 0 ? <Trophy className="w-5 h-5" /> : `#${idx + 1}`}
@@ -97,7 +97,7 @@ export function LeaderboardGuruPage() {
                     <p className="text-[11px] text-slate-400 font-semibold uppercase flex items-center sm:justify-end gap-1">
                       <BookCheck className="w-3 h-3" /> Sesi Kelas
                     </p>
-                    <p className="text-sm font-extrabold text-[#7C1248] tabular-nums">
+                    <p className="text-sm font-extrabold text-[#EA580C] tabular-nums">
                       {g.total_sesi_mengajar} sesi
                     </p>
                   </div>

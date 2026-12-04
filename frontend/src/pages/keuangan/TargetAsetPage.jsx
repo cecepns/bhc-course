@@ -58,7 +58,7 @@ export function TargetBulananPage() {
 
   const columns = [
     { key: 'periode', label: 'Periode', render: (r) => <span className="font-bold">{NAMA_BULAN[r.bulan - 1]} {r.tahun}</span> },
-    { key: 'target_pendapatan', label: 'Target Pendapatan', render: (r) => <span className="font-bold text-[#7C1248] tabular-nums">{formatRupiah(r.target_pendapatan)}</span> },
+    { key: 'target_pendapatan', label: 'Target Pendapatan', render: (r) => <span className="font-bold text-[#EA580C] tabular-nums">{formatRupiah(r.target_pendapatan)}</span> },
     { key: 'target_siswa_aktif', label: 'Target Siswa Aktif', render: (r) => <span className="font-semibold tabular-nums">{r.target_siswa_aktif} siswa</span> },
     { key: 'catatan', label: 'Catatan', render: (r) => r.catatan || '-' },
   ];
@@ -68,7 +68,7 @@ export function TargetBulananPage() {
       <PageHeader
         title="Target Bulanan"
         actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
             <Plus className="w-4 h-4" />
             Atur Target
           </button>
@@ -96,7 +96,7 @@ export function TargetBulananPage() {
           </FormField>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">Simpan</button>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">Simpan</button>
           </div>
         </form>
       </Modal>
@@ -185,7 +185,7 @@ export function AsetModalPage() {
       <PageHeader
         title="Aset & Modal Owner"
         actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
             <Plus className="w-4 h-4" />
             Tambah Data
           </button>
@@ -226,7 +226,7 @@ export function AsetModalPage() {
           </FormField>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">Simpan</button>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">Simpan</button>
           </div>
         </form>
       </Modal>

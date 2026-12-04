@@ -77,7 +77,7 @@ function SopManager({ mode = 'kumpulan' }) {
   const buildSopWaMessage = useCallback(
     (sop, namaOrtu = '') => {
       if (!sop) return '';
-      const lembaga = settings.nama_lembaga || 'Rumah Belajar Anak Hebat';
+      const lembaga = settings.nama_lembaga || 'BHC COURSE';
       const sapaan = namaOrtu ? `Bapak/Ibu ${namaOrtu}` : 'Bapak/Ibu Orang Tua Siswa';
       const lines = [
         `Halo ${sapaan},`,
@@ -246,7 +246,7 @@ function SopManager({ mode = 'kumpulan' }) {
             href={getAssetUrl(r.lampiran)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C1248] hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:underline"
           >
             <Download className="w-3.5 h-3.5" />
             Unduh File
@@ -271,7 +271,7 @@ function SopManager({ mode = 'kumpulan' }) {
           <button
             type="button"
             onClick={() => setDetailRow(r)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-50 text-[#7C1248] hover:bg-pink-100 text-xs font-semibold"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-[#EA580C] hover:bg-amber-100 text-xs font-semibold"
           >
             <Eye className="w-3.5 h-3.5" />
             Baca SOP
@@ -290,7 +290,7 @@ function SopManager({ mode = 'kumpulan' }) {
               <button
                 type="button"
                 onClick={() => openEdit(r)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -318,7 +318,7 @@ function SopManager({ mode = 'kumpulan' }) {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               Tambah SOP
@@ -369,7 +369,7 @@ function SopManager({ mode = 'kumpulan' }) {
               <span className="text-xs text-slate-500">Urutan #{detailRow.urutan}</span>
             </div>
             {detailRow.ringkasan && (
-              <div className="p-3 rounded-xl bg-pink-50/60 border border-pink-100 text-sm text-slate-700 font-medium">
+              <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100 text-sm text-slate-700 font-medium">
                 {detailRow.ringkasan}
               </div>
             )}
@@ -379,14 +379,14 @@ function SopManager({ mode = 'kumpulan' }) {
             {detailRow.lampiran && (
               <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                  <FileText className="w-4 h-4 text-[#7C1248]" />
+                  <FileText className="w-4 h-4 text-[#EA580C]" />
                   Lampiran Dokumen SOP
                 </div>
                 <a
                   href={getAssetUrl(detailRow.lampiran)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#7C1248] text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Buka / Unduh
@@ -606,7 +606,7 @@ function SopManager({ mode = 'kumpulan' }) {
 
           <FormField label="Lampiran File PDF / Gambar (Opsional)">
             <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-600">
-              <Upload className="w-4 h-4 text-[#7C1248]" />
+              <Upload className="w-4 h-4 text-[#EA580C]" />
               <span>{lampiranFile ? lampiranFile.name : 'Pilih file PDF / gambar lampiran...'}</span>
               <input
                 type="file"
@@ -628,7 +628,7 @@ function SopManager({ mode = 'kumpulan' }) {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <BookOpenCheck className="w-4 h-4" />
               {saving ? 'Menyimpan...' : 'Simpan SOP'}

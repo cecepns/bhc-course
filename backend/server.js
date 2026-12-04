@@ -225,6 +225,35 @@ function ensureSchemaUpToDate() {
           FOREIGN KEY (\`guru_id\`) REFERENCES \`karyawan_guru\`(\`id\`) ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`jenjang_mapel\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`nama\` VARCHAR(80) NOT NULL UNIQUE,
+          \`tipe\` ENUM('jenjang', 'mapel') NOT NULL DEFAULT 'jenjang',
+          \`deskripsi\` VARCHAR(255) NULL,
+          \`urutan\` INT NOT NULL DEFAULT 1,
+          \`status\` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      const [[jmCount]] = await pool.query('SELECT COUNT(*) AS total FROM jenjang_mapel');
+      if (Number(jmCount.total) === 0) {
+        await pool.query(
+          `INSERT IGNORE INTO jenjang_mapel (nama, tipe, deskripsi, urutan, status) VALUES
+           ('TK', 'jenjang', 'Pendidikan Anak Usia Dini / Taman Kanak-Kanak', 1, 'aktif'),
+           ('TK-SD', 'jenjang', 'Program gabungan TK hingga Sekolah Dasar', 2, 'aktif'),
+           ('SD', 'jenjang', 'Sekolah Dasar (Kelas 1 - 6)', 3, 'aktif'),
+           ('SMP', 'jenjang', 'Sekolah Menengah Pertama (Kelas 7 - 9)', 4, 'aktif'),
+           ('SMA', 'jenjang', 'Sekolah Menengah Atas (Kelas 10 - 12)', 5, 'aktif'),
+           ('TK-SMA', 'jenjang', 'Semua Jenjang (TK - SMA)', 6, 'aktif'),
+           ('Bahasa Inggris', 'mapel', 'Kursus Bahasa Inggris (Speaking, Grammar, Vocabulary)', 7, 'aktif'),
+           ('Matematika', 'mapel', 'Kursus Matematika & Berhitung', 8, 'aktif'),
+           ('Baca Tulis', 'mapel', 'Membaca, Menulis & Calistung Dasar', 9, 'aktif')`
+        );
+      }
     } catch (err) {
       console.error('[Auto-Migration Warning]', err.message);
     }
@@ -437,30 +466,90 @@ app.post(
   '/api/auth/register',
   asyncHandler(async (req, res) => {
     const nama = sanitizeStr(req.body.nama, 120);
-    const username = sanitizeStr(req.body.username, 60);
+    const username = sanitizeStr(req.body.username, 60).toLowerCase();
     const email = sanitizeStr(req.body.email, 120);
     const no_hp = sanitizeStr(req.body.no_hp, 25);
     const password = String(req.body.password || '');
+    const role = ['ortu', 'guru'].includes(req.body.role) ? req.body.role : 'ortu';
 
-    if (!nama || !username || password.length < 4) {
-      return res.status(400).json({ success: false, message: 'Nama, username, dan password (min 4 karakter) wajib diisi' });
+    if (!nama || nama.length < 2) {
+      return res.status(400).json({ success: false, message: 'Nama lengkap minimal 2 karakter' });
+    }
+    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Username wajib 3-40 karakter (huruf, angka, titik, underscore, atau strip)',
+      });
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: 'Format email tidak valid' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password minimal 6 karakter' });
     }
 
     const [exists] = await pool.query('SELECT id FROM users WHERE username = ?', [username]);
     if (exists.length > 0) {
-      return res.status(409).json({ success: false, message: 'Username sudah digunakan' });
+      return res.status(409).json({ success: false, message: 'Username sudah digunakan, silakan pilih yang lain' });
     }
 
     const hash = await bcrypt.hash(password, 10);
+    const accountStatus = role === 'guru' ? 'nonaktif' : 'aktif';
+
     const [result] = await pool.query(
       'INSERT INTO users (nama, username, email, password_hash, role, no_hp, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [nama, username, email || null, hash, 'ortu', no_hp || null, 'aktif']
+      [nama, username, email || null, hash, role, no_hp || null, accountStatus]
     );
+
+    const newUserId = result.insertId;
+
+    if (role === 'guru') {
+      const [[seq]] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM karyawan_guru');
+      const nip = `GRU-${String(seq.nextId).padStart(3, '0')}`;
+      await pool.query(
+        `INSERT INTO karyawan_guru (user_id, nip, nama, jabatan, no_hp, skema_gaji, tarif_gaji, tanggal_gabung, status)
+         VALUES (?, ?, ?, 'Tentor Pengajar', ?, 'per_pertemuan', 35000, ?, 'nonaktif')`,
+        [newUserId, nip, nama, no_hp || null, new Date().toISOString().slice(0, 10)]
+      );
+
+      await writeLog({ id: newUserId, nama, role }, 'REGISTER', `${nama} mendaftar sebagai calon Tentor (menunggu aktivasi)`);
+      return res.status(201).json({
+        success: true,
+        message: 'Pendaftaran akun Tentor berhasil dikirim! Silakan tunggu aktivasi oleh Owner atau Admin BHC COURSE.',
+        data: {
+          requiresApproval: true,
+          user: { id: newUserId, nama, username, email: email || null, role, no_hp: no_hp || null, status: accountStatus },
+        },
+      });
+    }
+
+    const payload = {
+      id: newUserId,
+      nama,
+      username,
+      role: 'ortu',
+      guru_id: null,
+    };
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+    await writeLog(payload, 'REGISTER', `${nama} berhasil mendaftar sebagai Orang Tua / Wali`);
 
     res.status(201).json({
       success: true,
-      message: 'Registrasi akun orang tua berhasil',
-      data: { id: result.insertId, nama, username, role: 'ortu' },
+      message: 'Registrasi berhasil! Selamat datang di BHC COURSE',
+      data: {
+        requiresApproval: false,
+        token,
+        user: {
+          id: newUserId,
+          nama,
+          username,
+          email: email || null,
+          role: 'ortu',
+          no_hp: no_hp || null,
+          foto: null,
+          guru_id: null,
+        },
+      },
     });
   })
 );
@@ -1128,6 +1217,139 @@ app.delete(
 );
 
 // =====================================================================
+// MASTER DATA: JENJANG & MATA PELAJARAN
+// =====================================================================
+app.get(
+  '/api/jenjang-mapel',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search, sortBy, sortOrder } = parsePagination(
+      req.query,
+      ['id', 'nama', 'tipe', 'urutan', 'status'],
+      'urutan'
+    );
+    const orderDir = req.query.sortOrder ? sortOrder : 'ASC';
+    const where = ['1=1'];
+    const params = [];
+
+    if (search) {
+      where.push('(nama LIKE ? OR deskripsi LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`);
+    }
+    if (req.query.tipe && ['jenjang', 'mapel'].includes(req.query.tipe)) {
+      where.push('tipe = ?');
+      params.push(req.query.tipe);
+    }
+    if (req.query.status && ['aktif', 'nonaktif'].includes(req.query.status)) {
+      where.push('status = ?');
+      params.push(req.query.status);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM jenjang_mapel WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM jenjang_mapel WHERE ${whereSql} ORDER BY ${sortBy} ${orderDir}, id ASC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/jenjang-mapel',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const nama = sanitizeStr(req.body.nama, 80);
+    const tipe = req.body.tipe === 'mapel' ? 'mapel' : 'jenjang';
+    const deskripsi = sanitizeStr(req.body.deskripsi, 255);
+    const urutan = Math.max(1, Number(req.body.urutan) || 1);
+    const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
+
+    if (!nama) {
+      return res.status(400).json({ success: false, message: 'Nama jenjang / mapel wajib diisi' });
+    }
+
+    const [exists] = await pool.query('SELECT id FROM jenjang_mapel WHERE LOWER(nama) = LOWER(?)', [nama]);
+    if (exists.length > 0) {
+      return res.status(409).json({ success: false, message: 'Nama jenjang / mapel sudah ada' });
+    }
+
+    const [result] = await pool.query(
+      'INSERT INTO jenjang_mapel (nama, tipe, deskripsi, urutan, status) VALUES (?, ?, ?, ?, ?)',
+      [nama, tipe, deskripsi || null, urutan, status]
+    );
+
+    await writeLog(req.user, 'TAMBAH_JENJANG_MAPEL', `Menambah ${tipe}: ${nama}`);
+    res.status(201).json({
+      success: true,
+      message: `${tipe === 'mapel' ? 'Mata pelajaran' : 'Jenjang'} berhasil ditambahkan`,
+      data: { id: result.insertId, nama, tipe, deskripsi, urutan, status },
+    });
+  })
+);
+
+app.put(
+  '/api/jenjang-mapel/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existingRows] = await pool.query('SELECT * FROM jenjang_mapel WHERE id = ?', [id]);
+    if (existingRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Data jenjang / mapel tidak ditemukan' });
+    }
+    const oldNama = existingRows[0].nama;
+
+    const nama = sanitizeStr(req.body.nama, 80);
+    const tipe = req.body.tipe === 'mapel' ? 'mapel' : 'jenjang';
+    const deskripsi = sanitizeStr(req.body.deskripsi, 255);
+    const urutan = Math.max(1, Number(req.body.urutan) || 1);
+    const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
+
+    if (!nama) {
+      return res.status(400).json({ success: false, message: 'Nama jenjang / mapel wajib diisi' });
+    }
+
+    const [dup] = await pool.query('SELECT id FROM jenjang_mapel WHERE LOWER(nama) = LOWER(?) AND id != ?', [nama, id]);
+    if (dup.length > 0) {
+      return res.status(409).json({ success: false, message: 'Nama jenjang / mapel sudah digunakan' });
+    }
+
+    await pool.query(
+      'UPDATE jenjang_mapel SET nama = ?, tipe = ?, deskripsi = ?, urutan = ?, status = ? WHERE id = ?',
+      [nama, tipe, deskripsi || null, urutan, status, id]
+    );
+
+    if (oldNama !== nama) {
+      await pool.query('UPDATE program SET jenjang = ? WHERE jenjang = ?', [nama, oldNama]);
+      await pool.query('UPDATE paket_spp SET jenjang = ? WHERE jenjang = ?', [nama, oldNama]);
+      await pool.query('UPDATE materi_bank_soal SET jenjang = ? WHERE jenjang = ?', [nama, oldNama]);
+      await pool.query('UPDATE materi_bank_soal SET mata_pelajaran = ? WHERE mata_pelajaran = ?', [nama, oldNama]);
+    }
+
+    await writeLog(req.user, 'EDIT_JENJANG_MAPEL', `Mengubah ${tipe}: ${oldNama} -> ${nama}`);
+    res.json({ success: true, message: 'Data jenjang / mapel berhasil diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/jenjang-mapel/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existingRows] = await pool.query('SELECT * FROM jenjang_mapel WHERE id = ?', [id]);
+    if (existingRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Data jenjang / mapel tidak ditemukan' });
+    }
+    await pool.query('DELETE FROM jenjang_mapel WHERE id = ?', [id]);
+    await writeLog(req.user, 'HAPUS_JENJANG_MAPEL', `Menghapus ${existingRows[0].tipe}: ${existingRows[0].nama}`);
+    res.json({ success: true, message: 'Data jenjang / mapel berhasil dihapus' });
+  })
+);
+
+// =====================================================================
 // KELAS & JADWAL SISWA (KAPASITAS: BACA MAX 5, BIMBEL MAX 8)
 // =====================================================================
 app.get(
@@ -1651,8 +1873,8 @@ app.get(
         tanggal: today,
         absensi: record,
         config: {
-          lokasi_lat: Number(settings.lokasi_lat || -7.651234),
-          lokasi_lng: Number(settings.lokasi_lng || 111.331234),
+          lokasi_lat: Number(settings.lokasi_lat || -8.2846875),
+          lokasi_lng: Number(settings.lokasi_lng || 113.3853125),
           radius_meter: Number(settings.radius_meter || 150),
           jam_masuk_baku: settings.jam_masuk_baku || '08:00',
           jam_pulang_baku: settings.jam_pulang_baku || '16:00',
@@ -1679,8 +1901,8 @@ app.post(
     }
 
     const settings = await getSettingsMap();
-    const targetLat = Number(settings.lokasi_lat || -7.651234);
-    const targetLng = Number(settings.lokasi_lng || 111.331234);
+    const targetLat = Number(settings.lokasi_lat || -8.2846875);
+    const targetLng = Number(settings.lokasi_lng || 113.3853125);
     const maxRadius = Number(settings.radius_meter || 150);
     const jarak = haversineMeters(lat, lng, targetLat, targetLng);
 
@@ -1740,8 +1962,8 @@ app.post(
     }
 
     const settings = await getSettingsMap();
-    const targetLat = Number(settings.lokasi_lat || -7.651234);
-    const targetLng = Number(settings.lokasi_lng || 111.331234);
+    const targetLat = Number(settings.lokasi_lat || -8.2846875);
+    const targetLng = Number(settings.lokasi_lng || 113.3853125);
     const maxRadius = Number(settings.radius_meter || 150);
     const jarak = haversineMeters(lat, lng, targetLat, targetLng);
 
@@ -3479,15 +3701,12 @@ app.post(
 app.get(
   '/api/gaji/register',
   authMiddleware,
+  requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
     const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal_bayar', 'gaji_bersih'], 'id');
     const where = ['1=1'];
     const params = [];
 
-    if (req.user.role === 'guru' && req.user.guru_id) {
-      where.push('r.guru_id = ?');
-      params.push(req.user.guru_id);
-    }
     if (search) {
       where.push('(g.nama LIKE ? OR r.no_slip LIKE ?)');
       params.push(`%${search}%`, `%${search}%`);
@@ -4385,6 +4604,7 @@ app.put(
     params.push(id);
 
     await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
+    await pool.query('UPDATE karyawan_guru SET status = ? WHERE user_id = ?', [status, id]);
     res.json({ success: true, message: 'Data user diperbarui' });
   })
 );

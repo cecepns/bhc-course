@@ -52,7 +52,7 @@ export function AppDatePicker({
         dropdownMode="select"
         portalId="datepicker-portal"
         wrapperClassName="w-full"
-        className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#7C1248]/20 focus:border-[#7C1248] transition-all disabled:bg-slate-50"
+        className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C] transition-all disabled:bg-slate-50"
       />
     </div>
   );

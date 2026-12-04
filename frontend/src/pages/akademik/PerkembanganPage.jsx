@@ -192,7 +192,7 @@ export function PerkembanganPage() {
         const items = getDetailItems(r);
         const total = items.reduce((acc, it) => acc + Number(it.nilai || 0), 0);
         const avg = (total / Math.max(1, items.length)).toFixed(1);
-        return <span className="font-extrabold text-[#7C1248] tabular-nums">{avg} / 5.0</span>;
+        return <span className="font-extrabold text-[#EA580C] tabular-nums">{avg} / 5.0</span>;
       },
     },
     {
@@ -205,7 +205,7 @@ export function PerkembanganPage() {
           <button
             type="button"
             onClick={() => setPreviewRow(r)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-50 text-[#7C1248] hover:bg-pink-100 text-xs font-semibold"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-[#EA580C] hover:bg-amber-100 text-xs font-semibold"
           >
             <FileText className="w-3.5 h-3.5" />
             Lihat Rapor
@@ -262,7 +262,7 @@ export function PerkembanganPage() {
                 });
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               Buat Monthly Report
@@ -346,7 +346,7 @@ export function PerkembanganPage() {
                     detail_nilai: [...f.detail_nilai, { kriteria: '', nilai: 4 }],
                   }))
                 }
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C1248] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:underline"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Tambah Kriteria
@@ -421,7 +421,7 @@ export function PerkembanganPage() {
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">
               Batal
             </button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
               {saving ? 'Menyimpan...' : 'Simpan Rapor'}
             </button>
           </div>
@@ -450,7 +450,7 @@ export function PerkembanganPage() {
                 <button
                   type="button"
                   onClick={() => setProgramKriteria((prev) => [...prev, ''])}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C1248] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:underline"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Tambah Kriteria
@@ -490,7 +490,7 @@ export function PerkembanganPage() {
             <button type="button" onClick={() => setKriteriaModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">
               Batal
             </button>
-            <button type="submit" disabled={savingKriteria || !selectedProgramId} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold disabled:opacity-60">
+            <button type="submit" disabled={savingKriteria || !selectedProgramId} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold disabled:opacity-60">
               {savingKriteria ? 'Menyimpan...' : 'Simpan Kriteria Program'}
             </button>
           </div>
@@ -518,7 +518,7 @@ export function PerkembanganPage() {
                 <a
                   href={buildWhatsAppUrl(
                     previewRow.no_hp_ortu,
-                    `Assalamu’alaikum Ayah/Bunda 🙏\n\nBerikut ringkasan Monthly Report perkembangan belajar Ananda *${previewRow.nama_siswa}* bulan *${NAMA_BULAN[previewRow.bulan - 1]} ${previewRow.tahun}* di Rumah Belajar Anak Hebat:\n\n📘 Capaian: ${previewRow.capaian_level}\n📝 Catatan Guru: ${previewRow.catatan_perkembangan}\n💡 Rekomendasi: ${previewRow.rekomendasi_ortu || '-'}\n\nLaporan lengkap dapat dilihat langsung di Portal Orang Tua. Terima kasih 🌟`
+                    `Assalamu’alaikum Ayah/Bunda 🙏\n\nBerikut ringkasan Monthly Report perkembangan belajar Ananda *${previewRow.nama_siswa}* bulan *${NAMA_BULAN[previewRow.bulan - 1]} ${previewRow.tahun}* di BHC COURSE:\n\n📘 Capaian: ${previewRow.capaian_level}\n📝 Catatan Guru: ${previewRow.catatan_perkembangan}\n💡 Rekomendasi: ${previewRow.rekomendasi_ortu || '-'}\n\nLaporan lengkap dapat dilihat langsung di Portal Orang Tua. Terima kasih 🌟`
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -536,9 +536,9 @@ export function PerkembanganPage() {
           <div className="border border-slate-200 rounded-2xl p-6 space-y-5 bg-white">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <img src="/logo.jpeg" alt="Logo" className="w-12 h-12 rounded-xl object-cover" />
+                <img src="/logo.png" alt="Logo BHC COURSE" className="w-12 h-12 rounded-xl object-contain bg-white shrink-0" />
                 <div>
-                  <h4 className="font-extrabold text-slate-900">Rumah Belajar Anak Hebat</h4>
+                  <h4 className="font-extrabold text-slate-900">BHC COURSE</h4>
                   <p className="text-xs text-slate-500">
                     Laporan Perkembangan Bulanan • {NAMA_BULAN[previewRow.bulan - 1]} {previewRow.tahun}
                   </p>
@@ -550,8 +550,8 @@ export function PerkembanganPage() {
               </div>
             </div>
 
-            <div className="bg-pink-50/60 border border-pink-100 rounded-xl p-4">
-              <p className="text-xs font-bold text-[#7C1248] uppercase">Capaian Level / Materi</p>
+            <div className="bg-amber-50/60 border border-amber-100 rounded-xl p-4">
+              <p className="text-xs font-bold text-[#EA580C] uppercase">Capaian Level / Materi</p>
               <p className="text-sm font-bold text-slate-900 mt-1">{previewRow.capaian_level}</p>
             </div>
 
@@ -562,10 +562,10 @@ export function PerkembanganPage() {
                   <div key={`${item.kriteria}-${idx}`}>
                     <div className="flex items-center justify-between text-xs font-semibold mb-1">
                       <span className="text-slate-700">{item.kriteria}</span>
-                      <span className="text-[#7C1248] tabular-nums">{val} / 5</span>
+                      <span className="text-[#EA580C] tabular-nums">{val} / 5</span>
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full bg-[#7C1248] rounded-full" style={{ width: `${(val / 5) * 100}%` }} />
+                      <div className="h-full bg-[#EA580C] rounded-full" style={{ width: `${(val / 5) * 100}%` }} />
                     </div>
                   </div>
                 );

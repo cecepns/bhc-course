@@ -67,14 +67,14 @@ export function OrtuDashboardPage() {
                 </div>
 
                 {anak.paket_aktif && (
-                  <div className="p-3.5 rounded-xl border border-pink-100 bg-pink-50/40 text-xs space-y-2">
+                  <div className="p-3.5 rounded-xl border border-amber-100 bg-amber-50/40 text-xs space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-[#7C1248]">{anak.paket_aktif.nama_paket}</span>
+                      <span className="font-bold text-[#EA580C]">{anak.paket_aktif.nama_paket}</span>
                       <StatusBadge status={anak.paket_aktif.status} />
                     </div>
-                    <div className="w-full h-2 rounded-full bg-white overflow-hidden border border-pink-100">
+                    <div className="w-full h-2 rounded-full bg-white overflow-hidden border border-amber-100">
                       <div
-                        className={`h-full rounded-full ${anak.paket_aktif.status === 'lunas' ? 'bg-emerald-500' : 'bg-[#7C1248]'}`}
+                        className={`h-full rounded-full ${anak.paket_aktif.status === 'lunas' ? 'bg-emerald-500' : 'bg-[#EA580C]'}`}
                         style={{
                           width: `${Math.min(
                             100,
@@ -101,10 +101,10 @@ export function OrtuDashboardPage() {
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#7C1248]" />
+                <BookOpen className="w-4 h-4 text-[#EA580C]" />
                 Materi yang Dipelajari & Kehadiran Terbaru
               </h3>
-              <Link to="/ortu/kehadiran" className="text-xs font-semibold text-[#7C1248] hover:underline">
+              <Link to="/ortu/kehadiran" className="text-xs font-semibold text-[#EA580C] hover:underline">
                 Lihat Semua
               </Link>
             </div>
@@ -117,7 +117,7 @@ export function OrtuDashboardPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold text-slate-500">{formatTanggal(item.tanggal)}</span>
-                        <span className="text-xs font-semibold text-[#7C1248]">• {item.nama_siswa}</span>
+                        <span className="text-xs font-semibold text-[#EA580C]">• {item.nama_siswa}</span>
                         <StatusBadge status={item.status} />
                         {(item.jam_datang || item.jam_pulang) && (
                           <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
@@ -144,10 +144,10 @@ export function OrtuDashboardPage() {
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <CalendarCheck className="w-4 h-4 text-[#7C1248]" />
+                <CalendarCheck className="w-4 h-4 text-[#EA580C]" />
                 Jadwal Pengganti Siswa
               </h3>
-              <Link to="/ortu/jadwal-pengganti" className="text-xs font-semibold text-[#7C1248] hover:underline">
+              <Link to="/ortu/jadwal-pengganti" className="text-xs font-semibold text-[#EA580C] hover:underline">
                 Lihat Semua
               </Link>
             </div>
@@ -159,7 +159,7 @@ export function OrtuDashboardPage() {
                   <div key={jp.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-[#7C1248]">{jp.nama_siswa}</span>
+                        <span className="text-xs font-bold text-[#EA580C]">{jp.nama_siswa}</span>
                         <span className="text-xs text-slate-400">•</span>
                         <span className="text-xs font-semibold text-rose-700">
                           Pengganti tgl {jp.hari_asal ? `${jp.hari_asal}, ` : ''}
@@ -194,7 +194,7 @@ export function OrtuDashboardPage() {
                   <Wallet className="w-4 h-4 text-emerald-600" />
                   Riwayat Bayar SPP Terakhir
                 </h3>
-                <Link to="/ortu/pembayaran" className="text-xs font-semibold text-[#7C1248] hover:underline">
+                <Link to="/ortu/pembayaran" className="text-xs font-semibold text-[#EA580C] hover:underline">
                   Lihat Kuitansi
                 </Link>
               </div>
@@ -219,14 +219,14 @@ export function OrtuDashboardPage() {
                   <FileBarChart2 className="w-4 h-4 text-indigo-600" />
                   Monthly Report Perkembangan
                 </h3>
-                <Link to="/ortu/perkembangan" className="text-xs font-semibold text-[#7C1248] hover:underline">
+                <Link to="/ortu/perkembangan" className="text-xs font-semibold text-[#EA580C] hover:underline">
                   Buka Rapor
                 </Link>
               </div>
               <div className="space-y-3">
                 {(data?.laporan_terbaru || []).slice(0, 2).map((r) => (
                   <div key={r.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="flex items-center justify-between text-xs font-bold text-[#7C1248]">
+                    <div className="flex items-center justify-between text-xs font-bold text-[#EA580C]">
                       <span>{r.nama_siswa}</span>
                       <span>{NAMA_BULAN[r.bulan - 1]} {r.tahun}</span>
                     </div>

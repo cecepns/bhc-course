@@ -37,14 +37,15 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-export async function generateKuitansiBlob(pembayaran, settings = {}, namaPenerima = 'Admin Anak Hebat') {
+export async function generateKuitansiBlob(pembayaran, settings = {}, namaPenerima = 'Admin BHC COURSE') {
   const width = 1000;
   const padX = 48;
   const contentRight = width - padX;
   const contentWidth = width - padX * 2;
 
-  const namaLembaga = (settings.nama_lembaga || 'RUMAH BELAJAR ANAK HEBAT').toUpperCase();
-  const alamatLembaga = settings.alamat_lembaga || 'Jl. Pendidikan No. 10, Magetan';
+  const namaLembaga = (settings.nama_lembaga || 'BHC COURSE').toUpperCase();
+  const alamatLembaga =
+    settings.alamat_lembaga || 'Dusun Krajan, Blok C, RT.003/RW.024, Wonorejo, Kec. Kencong, Kab. Jember 68167';
   const waLembaga = settings.no_hp_lembaga || '0878-6836-5496';
 
   const namaBulan = pembayaran.bulan ? NAMA_BULAN[Number(pembayaran.bulan) - 1] : '';
@@ -94,15 +95,15 @@ export async function generateKuitansiBlob(pembayaran, settings = {}, namaPeneri
   // Logo on top-left
   const logoSize = 92;
   try {
-    const logoImg = await loadImage('/logo.jpeg');
+    const logoImg = await loadImage('/logo.png');
     ctx.drawImage(logoImg, padX, headerTop, logoSize, logoSize);
   } catch {
-    ctx.fillStyle = '#7C1248';
+    ctx.fillStyle = '#EA580C';
     ctx.fillRect(padX, headerTop, logoSize, logoSize);
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 26px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('AHE', padX + logoSize / 2, headerTop + 56);
+    ctx.fillText('BHC', padX + logoSize / 2, headerTop + 56);
   }
 
   // Centered Header Text
@@ -230,7 +231,7 @@ export async function downloadKuitansiImage(pembayaran, settings = {}, namaPener
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `Kuitansi-${pembayaran.no_kuitansi || 'AHE'}.png`;
+  link.download = `Kuitansi-${pembayaran.no_kuitansi || 'BHC'}.png`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

@@ -96,7 +96,7 @@ export function UsersPage() {
               setForm({ nama: r.nama, username: r.username, email: r.email || '', no_hp: r.no_hp || '', role: r.role, password: '', status: r.status });
               setModalOpen(true);
             }}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
           >
             <Pencil className="w-4 h-4" />
           </button>
@@ -136,7 +136,7 @@ export function UsersPage() {
               setForm({ nama: '', username: '', email: '', no_hp: '', role: 'ortu', password: '', status: 'aktif' });
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Tambah User
@@ -211,7 +211,7 @@ export function UsersPage() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
           </div>
         </form>
       </Modal>
@@ -255,7 +255,7 @@ export function ProfilPage() {
         <FormField label="Ganti Password (Opsional)">
           <input type="password" placeholder="Kosongkan jika tidak ingin mengubah" className={inputClass} value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
         </FormField>
-        <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+        <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
           {saving ? 'Menyimpan...' : 'Simpan Profil'}
         </button>
       </form>

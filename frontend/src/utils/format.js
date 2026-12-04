@@ -78,7 +78,7 @@ export function buildWhatsAppUrl(phone, message) {
 export function getAssetUrl(path) {
   if (!path) return '';
   if (String(path).startsWith('http')) return path;
-  const base = import.meta.env.VITE_ASSET_URL || 'https://api.kingcreativestudio.my.id/bimbel-ahe';
+  const base = import.meta.env.VITE_ASSET_URL || 'https://api.kingcreativestudio.my.id/bhc-course';
   return `${base}${path}`;
 }
 

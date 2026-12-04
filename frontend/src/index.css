@@ -34,18 +34,18 @@
 }
 
 .react-datepicker__header {
-  background-color: #fdf2f8 !important;
-  border-bottom: 1px solid #fbcfe8 !important;
+  background-color: #fffbeb !important;
+  border-bottom: 1px solid #fde68a !important;
 }
 
 .react-datepicker__day--selected,
 .react-datepicker__day--keyboard-selected {
-  background-color: #7c1248 !important;
+  background-color: #ea580c !important;
   color: #ffffff !important;
   border-radius: 0.5rem !important;
 }
 
 .react-datepicker__day:hover {
-  background-color: #fce7f3 !important;
+  background-color: #fef3c7 !important;
   border-radius: 0.5rem !important;
 }

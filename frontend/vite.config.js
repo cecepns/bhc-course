@@ -10,12 +10,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo.jpeg', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: ['logo.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Rumah Belajar Anak Hebat',
-        short_name: 'AHE Bimbel',
-        description: 'Sistem Manajemen Bimbel Rumah Belajar Anak Hebat',
-        theme_color: '#7C1248',
+        name: 'BHC COURSE',
+        short_name: 'BHC COURSE',
+        description: 'Sistem Manajemen Bimbel BHC COURSE',
+        theme_color: '#EA580C',
         background_color: '#F8FAFC',
         display: 'standalone',
         start_url: '/',

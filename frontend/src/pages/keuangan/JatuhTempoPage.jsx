@@ -76,7 +76,7 @@ export function JatuhTempoPage() {
 
   const openWaModal = (row) => {
     const defaultTpl =
-      'Assalamu’alaikum Ayah/Bunda 🙏\n\nKami ingin mengingatkan pembayaran SPP bulan {bulan} atas nama Ananda {nama_siswa}. Pembayaran SPP dilakukan setiap tanggal {tanggal_jatuh_tempo} sesuai tanggal mulai Ananda belajar di Rumah Belajar Anak Hebat.\nMohon kesediaan Bapak/Ibu untuk melakukan pembayaran sesuai jadwal, ya. 🙏\n\nNominal Tagihan: {nominal}\n\nPembayaran dapat dilakukan melalui :\n👉Transfer {bank_nama} a/n\n{bank_atas_nama}\nNo. Rek : {bank_no_rek}\n👉Pembayaran tunai di Rumah Belajar.\n\nTerima kasih atas perhatian dan kerja sama Bapak/Ibu.';
+      'Assalamu’alaikum Ayah/Bunda 🙏\n\nKami ingin mengingatkan pembayaran SPP bulan {bulan} atas nama Ananda {nama_siswa}. Pembayaran SPP dilakukan setiap tanggal {tanggal_jatuh_tempo} sesuai tanggal mulai Ananda belajar di BHC COURSE.\nMohon kesediaan Bapak/Ibu untuk melakukan pembayaran sesuai jadwal, ya. 🙏\n\nNominal Tagihan: {nominal}\n\nPembayaran dapat dilakukan melalui :\n👉Transfer {bank_nama} a/n\n{bank_atas_nama}\nNo. Rek : {bank_no_rek}\n👉Pembayaran tunai di BHC COURSE.\n\nTerima kasih atas perhatian dan kerja sama Bapak/Ibu.';
 
     const rendered = renderTemplate(settings.template_tagihan_wa || defaultTpl, {
       nama_siswa: row.nama_panggilan || row.nama_siswa,
@@ -176,7 +176,7 @@ export function JatuhTempoPage() {
             <button
               type="button"
               onClick={() => setPayModal(r)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7C1248] text-white hover:bg-[#640D39] text-xs font-semibold"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EA580C] text-white hover:bg-[#C2410C] text-xs font-semibold"
             >
               <Wallet className="w-3.5 h-3.5" />
               Bayar
@@ -285,7 +285,7 @@ export function JatuhTempoPage() {
             <div className="bg-slate-50 rounded-xl p-4 text-sm space-y-1">
               <p><strong>Siswa:</strong> {payModal.nama_siswa}</p>
               <p><strong>Periode:</strong> {NAMA_BULAN[bulan - 1]} {tahun}</p>
-              <p><strong>Nominal:</strong> <span className="font-bold text-[#7C1248]">{formatRupiah(payModal.spp_nominal)}</span></p>
+              <p><strong>Nominal:</strong> <span className="font-bold text-[#EA580C]">{formatRupiah(payModal.spp_nominal)}</span></p>
             </div>
             <FormField label="Metode Pembayaran" required>
               <AppSelect
@@ -302,7 +302,7 @@ export function JatuhTempoPage() {
               <button type="button" onClick={() => setPayModal(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">
                 Batal
               </button>
-              <button type="submit" disabled={paying} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+              <button type="submit" disabled={paying} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
                 {paying ? 'Memproses...' : 'Tandai Lunas'}
               </button>
             </div>

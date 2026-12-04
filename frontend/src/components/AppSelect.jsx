@@ -8,12 +8,12 @@ const baseStyles = {
     ...provided,
     minHeight: '38px',
     borderRadius: '0.75rem',
-    borderColor: state.isFocused ? '#7C1248' : '#E2E8F0',
-    boxShadow: state.isFocused ? '0 0 0 2px rgba(124, 18, 72, 0.16)' : 'none',
+    borderColor: state.isFocused ? '#EA580C' : '#E2E8F0',
+    boxShadow: state.isFocused ? '0 0 0 2px rgba(234, 88, 12, 0.16)' : 'none',
     backgroundColor: state.isDisabled ? '#F8FAFC' : '#FFFFFF',
     fontSize: '0.875rem',
     '&:hover': {
-      borderColor: state.isFocused ? '#7C1248' : '#CBD5E1',
+      borderColor: state.isFocused ? '#EA580C' : '#CBD5E1',
     },
   }),
   valueContainer: (provided) => ({
@@ -54,9 +54,9 @@ const baseStyles = {
     padding: '8px 12px',
     cursor: state.isDisabled ? 'not-allowed' : 'pointer',
     backgroundColor: state.isSelected
-      ? '#7C1248'
+      ? '#EA580C'
       : state.isFocused
-      ? '#FDF2F8'
+      ? '#FFFBEB'
       : '#FFFFFF',
     color: state.isSelected
       ? '#FFFFFF'

@@ -171,7 +171,7 @@ export function ModulPage() {
               setModForm(r);
               setModulModal(true);
             }}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
           >
             <Pencil className="w-4 h-4" />
           </button>
@@ -249,7 +249,7 @@ export function ModulPage() {
                 setModForm({ kode_modul: '', nama_modul: '', kategori: 'baca', stok: 10, stok_minimum: 5, harga_beli: 15000, harga_jual: 25000, satuan: 'eks' });
                 setModulModal(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               Tambah Modul
@@ -262,14 +262,14 @@ export function ModulPage() {
         <button
           type="button"
           onClick={() => setTab('stok')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'stok' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'stok' ? 'bg-[#EA580C] text-white' : 'text-slate-600'}`}
         >
           Stok Modul ({modPag.total})
         </button>
         <button
           type="button"
           onClick={() => setTab('transaksi')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'transaksi' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'transaksi' ? 'bg-[#EA580C] text-white' : 'text-slate-600'}`}
         >
           Riwayat Keluar/Masuk & Piutang
         </button>
@@ -339,7 +339,7 @@ export function ModulPage() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModulModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
           </div>
         </form>
       </Modal>
@@ -401,7 +401,7 @@ export function ModulPage() {
           </FormField>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setTrxModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan Transaksi'}</button>
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan Transaksi'}</button>
           </div>
         </form>
       </Modal>

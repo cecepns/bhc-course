@@ -128,7 +128,7 @@ export function CashflowHarianPage() {
               type="button"
               disabled={!summary}
               onClick={() => printCashflowHarianReport({ summary, rekap_harian: rekapHarian }, settings, user?.nama)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7C1248] hover:bg-[#640D39] disabled:opacity-50 text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-sm font-semibold"
             >
               <Printer className="w-4 h-4" />
               Cetak / Simpan PDF
@@ -166,11 +166,11 @@ export function CashflowHarianPage() {
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">Saldo Akhir Bulan</span>
-            <span className="w-9 h-9 rounded-xl bg-pink-50 text-[#7C1248] flex items-center justify-center">
+            <span className="w-9 h-9 rounded-xl bg-amber-50 text-[#EA580C] flex items-center justify-center">
               <Wallet className="w-4 h-4" />
             </span>
           </div>
-          <p className={`text-2xl font-extrabold mt-2 tabular-nums ${(summary?.saldo_akhir || 0) >= 0 ? 'text-[#7C1248]' : 'text-rose-600'}`}>
+          <p className={`text-2xl font-extrabold mt-2 tabular-nums ${(summary?.saldo_akhir || 0) >= 0 ? 'text-[#EA580C]' : 'text-rose-600'}`}>
             {formatRupiah(summary?.saldo_akhir || 0)}
           </p>
         </div>
@@ -181,14 +181,14 @@ export function CashflowHarianPage() {
         <button
           type="button"
           onClick={() => setTab('rekap')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'rekap' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'rekap' ? 'bg-[#EA580C] text-white' : 'text-slate-600'}`}
         >
           Rekap Harian ({rekapHarian.length} Hari)
         </button>
         <button
           type="button"
           onClick={() => setTab('mutasi')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'mutasi' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'mutasi' ? 'bg-[#EA580C] text-white' : 'text-slate-600'}`}
         >
           Mutasi Detail Transaksi
         </button>
@@ -231,7 +231,7 @@ export function CashflowHarianPage() {
                       <td className={`px-4 py-3 text-right tabular-nums font-bold ${d.arus_bersih >= 0 ? 'text-slate-800' : 'text-rose-600'}`}>
                         {formatRupiah(d.arus_bersih)}
                       </td>
-                      <td className={`px-4 py-3 text-right tabular-nums font-extrabold ${d.saldo_akumulasi >= 0 ? 'text-[#7C1248]' : 'text-rose-600'}`}>
+                      <td className={`px-4 py-3 text-right tabular-nums font-extrabold ${d.saldo_akumulasi >= 0 ? 'text-[#EA580C]' : 'text-rose-600'}`}>
                         {formatRupiah(d.saldo_akumulasi)}
                       </td>
                     </tr>
@@ -240,13 +240,13 @@ export function CashflowHarianPage() {
               </tbody>
               {rekapHarian.length > 0 && (
                 <tfoot>
-                  <tr className="bg-pink-50/70 border-t-2 border-pink-200 text-sm font-extrabold">
+                  <tr className="bg-amber-50/70 border-t-2 border-amber-200 text-sm font-extrabold">
                     <td className="px-4 py-3.5 text-slate-900">TOTAL AKHIR BULAN ({NAMA_BULAN[bulan - 1].toUpperCase()})</td>
                     <td className="px-4 py-3.5 text-right tabular-nums text-slate-800">{summary?.total_transaksi || 0}</td>
                     <td className="px-4 py-3.5 text-right tabular-nums text-emerald-700">{formatRupiah(summary?.total_masuk || 0)}</td>
                     <td className="px-4 py-3.5 text-right tabular-nums text-rose-700">{formatRupiah(summary?.total_keluar || 0)}</td>
                     <td className="px-4 py-3.5 text-right tabular-nums text-slate-900">{formatRupiah(summary?.saldo_akhir || 0)}</td>
-                    <td className="px-4 py-3.5 text-right tabular-nums text-[#7C1248]">{formatRupiah(summary?.saldo_akhir || 0)}</td>
+                    <td className="px-4 py-3.5 text-right tabular-nums text-[#EA580C]">{formatRupiah(summary?.saldo_akhir || 0)}</td>
                   </tr>
                 </tfoot>
               )}

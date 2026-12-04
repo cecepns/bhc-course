@@ -148,7 +148,7 @@ export function GuruAbsensiPage() {
                 type="button"
                 onClick={detectLocation}
                 disabled={locating}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C1248] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:underline"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${locating ? 'animate-spin' : ''}`} />
                 Perbarui GPS
@@ -178,7 +178,7 @@ export function GuruAbsensiPage() {
               type="button"
               disabled={submitting || !abs?.jam_datang || Boolean(abs?.jam_pulang) || !coords}
               onClick={() => handleAbsen('out')}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#7C1248] hover:bg-[#640D39] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-bold transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-bold transition-colors"
             >
               <LogOut className="w-4 h-4" />
               {abs?.jam_pulang ? `Pulang: ${String(abs.jam_pulang).slice(11, 16)}` : 'Absen Pulang'}

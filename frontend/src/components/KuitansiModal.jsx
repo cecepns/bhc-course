@@ -39,7 +39,7 @@ export function KuitansiModal({ open, onClose, pembayaran, settings = {} }) {
     : `Pembayaran ${String(pembayaran.metode || 'transfer').toUpperCase()}`;
 
   const templateDefault =
-    'Assalamu’alaikum Ayah/Bunda 🙏\n\nTerima kasih, pembayaran {jenis} Ananda {nama_siswa} telah kami terima.\n\n📄 No. Kuitansi: {no_kuitansi}\n📅 Periode: {bulan} {tahun}\n💰 Nominal: {nominal}\n💳 Metode: {metode}\n✅ Status: LUNAS ({tanggal_bayar})\n\nTerima kasih atas kepercayaannya kepada Rumah Belajar Anak Hebat.';
+    'Assalamu’alaikum Ayah/Bunda 🙏\n\nTerima kasih, pembayaran {jenis} Ananda {nama_siswa} telah kami terima.\n\n📄 No. Kuitansi: {no_kuitansi}\n📅 Periode: {bulan} {tahun}\n💰 Nominal: {nominal}\n💳 Metode: {metode}\n✅ Status: LUNAS ({tanggal_bayar})\n\nTerima kasih atas kepercayaannya kepada BHC COURSE.';
 
   const pesanWa = renderTemplate(settings.template_kuitansi_wa || templateDefault, {
     nama_siswa: pembayaran.nama_siswa,
@@ -131,13 +131,13 @@ export function KuitansiModal({ open, onClose, pembayaran, settings = {} }) {
       <div className="border-2 border-slate-700 bg-white p-6 font-mono text-slate-900 space-y-4">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-center gap-4 pb-3 border-b-2 border-slate-800">
-          <img src="/logo.jpeg" alt="Logo" className="w-16 h-16 object-cover shrink-0" />
+          <img src="/logo.png" alt="Logo BHC COURSE" className="w-16 h-16 object-contain bg-white shrink-0" />
           <div className="flex-1 text-center">
-            <h4 className="text-base sm:text-lg font-bold text-red-700 uppercase tracking-wide">
-              {settings.nama_lembaga || 'RUMAH BELAJAR ANAK HEBAT'}
+            <h4 className="text-base sm:text-lg font-bold text-orange-600 uppercase tracking-wide">
+              {settings.nama_lembaga || 'BHC COURSE'}
             </h4>
             <p className="text-xs text-slate-600 mt-1">
-              {settings.alamat_lembaga || 'Jl. Pendidikan No. 10, Magetan'}
+              {settings.alamat_lembaga || 'Dusun Krajan, Blok C, RT.003/RW.024, Wonorejo, Kec. Kencong, Kab. Jember 68167'}
             </p>
             <p className="text-xs text-slate-600">
               WA: {settings.no_hp_lembaga || '0878-6836-5496'}

@@ -35,6 +35,7 @@ import {
   FolderKanban,
   Sparkles,
   NotebookPen,
+  BookMarked,
   Clock,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -55,7 +56,6 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       { to: '/informasi/prestasi', label: 'Prestasi Siswa', icon: Award, key: 'prestasi' },
       { to: '/informasi/testimoni', label: 'Testimoni Orang Tua', icon: MessageSquareHeart, key: 'testimoni' },
       { to: '/guru/izin', label: 'Pengajuan Izin', icon: FileCheck2, key: 'izin' },
-      { to: '/guru/slip-gaji', label: 'Slip Gaji Saya', icon: Receipt, key: 'slip_gaji' },
       { to: '/profil', label: 'Profil Saya', icon: UserCircle, key: 'profil' },
     ];
     return [
@@ -91,8 +91,8 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
     { to: '/keuangan/jatuh-tempo', label: 'Rekap Jatuh Tempo SPP', icon: CalendarClock },
     { to: '/keuangan/pengeluaran', label: 'Pengeluaran Unit', icon: Receipt },
     { to: '/keuangan/cashflow-harian', label: 'Cashflow Harian', icon: ArrowLeftRight },
-    { to: '/keuangan/gaji', label: 'Rekap Gaji Guru', icon: Calculator },
-    { to: '/keuangan/register-gaji', label: 'Register Gaji', icon: History },
+    { to: '/keuangan/gaji', label: 'Honor Tentor', icon: Calculator },
+    { to: '/keuangan/register-gaji', label: 'Riwayat Honor Tentor', icon: History },
     { to: '/keuangan/modul', label: 'Stok Modul & Piutang', icon: Package },
     { to: '/keuangan/target', label: 'Target Bulanan', icon: Target },
   ];
@@ -114,10 +114,11 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       collapsible: true,
       items: [
         { to: '/master/siswa', label: 'Siswa', icon: Users },
-        { to: '/master/guru', label: 'Karyawan / Guru', icon: UserCheck },
+        { to: '/master/guru', label: 'Tentor / Guru', icon: UserCheck },
         { to: '/master/absensi-guru', label: 'Rekap Absensi Guru', icon: MapPin },
         { to: '/master/izin-guru', label: 'Pengajuan Izin Guru', icon: FileCheck2 },
         { to: '/master/program', label: 'Program & Biaya', icon: BookOpen },
+        { to: '/master/jenjang-mapel', label: 'Jenjang & Mapel', icon: BookMarked },
         { to: '/master/hari-libur', label: 'Hari Libur', icon: CalendarDays },
       ],
     },
@@ -214,23 +215,23 @@ export function Layout({ children, title }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-[100dvh] bg-[#261022] text-slate-200 flex flex-col transition-all duration-300 ease-in-out shrink-0 no-print ${
+        className={`fixed lg:sticky top-0 left-0 z-50 h-[100dvh] bg-gradient-to-b from-[#9A3412] via-[#B45309] to-[#A16207] text-white flex flex-col transition-all duration-300 ease-in-out shrink-0 shadow-lg no-print ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${collapsedDesktop ? 'lg:w-20' : 'w-64'}`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
+        <div className="h-16 px-4 flex items-center justify-between border-b border-white/15 bg-black/10">
           <div className="flex items-center gap-3 overflow-hidden">
             <img
-              src="/logo.jpeg"
-              alt="Logo AHE"
-              className="w-9 h-9 rounded-xl object-cover bg-white shrink-0"
+              src="/logo.png"
+              alt="Logo BHC COURSE"
+              className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shadow-xs shrink-0"
             />
             {!collapsedDesktop && (
               <div className="min-w-0">
-                <p className="text-sm font-extrabold text-white truncate tracking-tight">Rumah Belajar</p>
-                <p className="text-[10px] text-pink-200/80 truncate uppercase tracking-wider font-semibold">
-                  Anak Hebat
+                <p className="text-sm font-extrabold text-white truncate tracking-tight">BHC COURSE</p>
+                <p className="text-[10px] text-amber-100/90 truncate uppercase tracking-wider font-semibold">
+                  Brilliant House Course
                 </p>
               </div>
             )}
@@ -238,7 +239,7 @@ export function Layout({ children, title }) {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
+            className="lg:hidden p-1.5 rounded-lg text-white hover:bg-black/15"
           >
             <X className="w-5 h-5" />
           </button>
@@ -246,10 +247,10 @@ export function Layout({ children, title }) {
 
         {/* User Info Mini */}
         {!collapsedDesktop && (
-          <div className="px-4 py-3.5 border-b border-white/10 bg-white/[0.03]">
+          <div className="px-4 py-3.5 border-b border-white/15 bg-black/15">
             <p className="text-sm font-semibold text-white truncate">{user?.nama}</p>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-pink-200 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-100 mt-0.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-black/20" />
               {roleBadgeLabel}
             </span>
           </div>
@@ -265,7 +266,7 @@ export function Layout({ children, title }) {
                   <button
                     type="button"
                     onClick={() => group.collapsible && toggleGroup(group.title)}
-                    className="w-full flex items-center justify-between px-2.5 mb-1.5 text-[10px] font-bold tracking-wider text-pink-200/60 uppercase"
+                    className="w-full flex items-center justify-between px-2.5 mb-1.5 text-[10px] font-bold tracking-wider text-amber-100/80 uppercase hover:text-white transition-colors"
                   >
                     <span>{group.title}</span>
                     {group.collapsible && (
@@ -286,8 +287,8 @@ export function Layout({ children, title }) {
                           className={({ isActive }) =>
                             `flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
                               isActive
-                                ? 'bg-[#7C1248] text-white shadow-sm'
-                                : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                                ? 'bg-white text-[#9A3412] font-bold shadow-md'
+                                : 'text-white/90 hover:bg-black/15 hover:text-white'
                             }`
                           }
                           title={collapsedDesktop ? item.label : undefined}
@@ -305,11 +306,11 @@ export function Layout({ children, title }) {
         </nav>
 
         {/* Sign Out */}
-        <div className="p-3 border-t border-white/10">
+        <div className="p-3 border-t border-white/15 bg-black/10">
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-white bg-black/15 hover:bg-red-950/45 hover:text-rose-100 transition-colors"
           >
             <LogOut className="w-4 h-4 shrink-0" />
             {!collapsedDesktop && <span>Keluar</span>}
@@ -345,7 +346,7 @@ export function Layout({ children, title }) {
               {formatTanggalLengkap(new Date())}
             </span>
             <div className="flex items-center gap-2 pl-2 sm:pl-3 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-[#7C1248]/10 text-[#7C1248] flex items-center justify-center font-bold text-xs shrink-0">
+              <div className="w-8 h-8 rounded-full bg-amber-100 text-orange-700 flex items-center justify-center font-bold text-xs shrink-0">
                 {user?.nama?.[0]?.toUpperCase() || 'U'}
               </div>
               <div className="hidden sm:block text-left leading-tight">

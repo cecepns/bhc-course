@@ -176,7 +176,7 @@ export function TestimoniPage() {
         <div className="max-w-lg space-y-1">
           <div className="flex items-center gap-2">
             <RatingStars value={r.rating} />
-            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-pink-50 text-[#7C1248] border border-pink-100">
+            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-[#EA580C] border border-amber-100">
               {r.sumber}
             </span>
           </div>
@@ -202,7 +202,7 @@ export function TestimoniPage() {
                 <button
                   type="button"
                   onClick={() => openEdit(r)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
@@ -229,7 +229,7 @@ export function TestimoniPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             {user?.role === 'ortu' ? 'Kirim Testimoni' : 'Tambah Testimoni'}
@@ -342,7 +342,7 @@ export function TestimoniPage() {
               className={inputClass}
               value={form.isi_testimoni}
               onChange={(e) => setForm((f) => ({ ...f, isi_testimoni: e.target.value }))}
-              placeholder="Tuliskan pengalaman belajar Ananda di Rumah Belajar Anak Hebat..."
+              placeholder="Tuliskan pengalaman belajar Ananda di BHC COURSE..."
               required
             />
           </FormField>
@@ -358,7 +358,7 @@ export function TestimoniPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <MessageSquareHeart className="w-4 h-4" />
               {saving ? 'Menyimpan...' : 'Simpan Testimoni'}

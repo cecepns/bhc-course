@@ -6,7 +6,7 @@ const BADGE_STYLES = {
   hadir: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   tepat_waktu: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   masuk: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  baca: 'bg-fuchsia-50 text-[#7C1248] border-fuchsia-200',
+  baca: 'bg-orange-50 text-[#EA580C] border-orange-200',
   bimbel: 'bg-sky-50 text-sky-700 border-sky-200',
   per_pertemuan: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   harian: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -15,7 +15,7 @@ const BADGE_STYLES = {
   belum_diproses: 'bg-amber-50 text-amber-700 border-amber-200',
   aktif_cicilan: 'bg-amber-50 text-amber-700 border-amber-200',
   cicilan: 'bg-amber-50 text-amber-700 border-amber-200',
-  paket_spp: 'bg-fuchsia-50 text-[#7C1248] border-fuchsia-200',
+  paket_spp: 'bg-orange-50 text-[#EA580C] border-orange-200',
   dibatalkan: 'bg-slate-100 text-slate-500 border-slate-200',
   izin: 'bg-sky-50 text-sky-700 border-sky-200',
   sakit: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -32,7 +32,7 @@ const BADGE_STYLES = {
   final: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   terdaftar: 'bg-sky-50 text-sky-700 border-sky-200',
   tidak_hadir: 'bg-slate-100 text-slate-600 border-slate-200',
-  lanjut_daftar: 'bg-fuchsia-50 text-[#7C1248] border-fuchsia-200',
+  lanjut_daftar: 'bg-orange-50 text-[#EA580C] border-orange-200',
   guru: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   ortu: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   umum: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -43,6 +43,8 @@ const BADGE_STYLES = {
   sedang_belajar: 'bg-amber-50 text-amber-700 border-amber-200',
   terjadwal: 'bg-sky-50 text-sky-700 border-sky-200',
   batal: 'bg-slate-100 text-slate-500 border-slate-200',
+  jenjang: 'bg-sky-50 text-sky-700 border-sky-200',
+  mapel: 'bg-orange-50 text-[#EA580C] border-orange-200',
 };
 
 const LABELS = {
@@ -70,6 +72,8 @@ const LABELS = {
   sedang_belajar: 'Sedang Belajar',
   terjadwal: 'Terjadwal',
   batal: 'Dibatalkan',
+  jenjang: 'Jenjang',
+  mapel: 'Mata Pelajaran',
 };
 
 export function StatusBadge({ status, label }) {

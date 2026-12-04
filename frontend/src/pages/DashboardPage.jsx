@@ -93,12 +93,12 @@ export function DashboardPage() {
           type="number"
           value={tahun}
           onChange={(e) => setTahun(Number(e.target.value))}
-          className="w-24 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#7C1248]"
+          className="w-24 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#EA580C]"
         />
         <button
           type="button"
           onClick={fetchDashboard}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition-colors"
         >
           <Search className="w-4 h-4" />
           Tampilkan
@@ -168,10 +168,10 @@ export function DashboardPage() {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs mb-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#7C1248]" />
+            <BookOpen className="w-4 h-4 text-[#EA580C]" />
             Statistik Murid Aktif per Program ({NAMA_BULAN[bulan - 1]})
           </h3>
-          <Link to="/akademik/jadwal" className="text-xs font-semibold text-[#7C1248] hover:underline">
+          <Link to="/akademik/jadwal" className="text-xs font-semibold text-[#EA580C] hover:underline">
             Cek Kelas Kosong
           </Link>
         </div>
@@ -218,7 +218,7 @@ export function DashboardPage() {
             </div>
             <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
               <div
-                className="h-full bg-[#7C1248] rounded-full transition-all duration-500"
+                className="h-full bg-[#EA580C] rounded-full transition-all duration-500"
                 style={{ width: `${pctPendapatan}%` }}
               />
             </div>
@@ -251,7 +251,7 @@ export function DashboardPage() {
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
                 Laba Rugi (Khusus Owner)
               </h3>
-              <Link to="/keuangan/laba-rugi" className="text-xs font-semibold text-[#7C1248] hover:underline">
+              <Link to="/keuangan/laba-rugi" className="text-xs font-semibold text-[#EA580C] hover:underline">
                 Detail Lengkap
               </Link>
             </div>
@@ -276,7 +276,7 @@ export function DashboardPage() {
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="font-bold text-slate-900">Laba Bersih</span>
-                <span className="text-lg font-extrabold text-[#7C1248] tabular-nums">
+                <span className="text-lg font-extrabold text-[#EA580C] tabular-nums">
                   {formatRupiah(data?.laba_rugi_summary?.laba_bersih || 0)}
                 </span>
               </div>
@@ -289,25 +289,25 @@ export function DashboardPage() {
               <div className="grid grid-cols-2 gap-2.5 mt-3">
                 <Link
                   to="/keuangan/jatuh-tempo"
-                  className="p-3 rounded-xl border border-slate-200 hover:border-[#7C1248]/40 text-xs font-semibold text-slate-700"
+                  className="p-3 rounded-xl border border-slate-200 hover:border-[#EA580C]/40 text-xs font-semibold text-slate-700"
                 >
                   Tagihan SPP Jatuh Tempo
                 </Link>
                 <Link
                   to="/akademik/jadwal"
-                  className="p-3 rounded-xl border border-slate-200 hover:border-[#7C1248]/40 text-xs font-semibold text-slate-700"
+                  className="p-3 rounded-xl border border-slate-200 hover:border-[#EA580C]/40 text-xs font-semibold text-slate-700"
                 >
                   Cek Slot Kelas Kosong
                 </Link>
                 <Link
                   to="/keuangan/gaji"
-                  className="p-3 rounded-xl border border-slate-200 hover:border-[#7C1248]/40 text-xs font-semibold text-slate-700"
+                  className="p-3 rounded-xl border border-slate-200 hover:border-[#EA580C]/40 text-xs font-semibold text-slate-700"
                 >
-                  Hitung Gaji Guru
+                  Input Honor Tentor
                 </Link>
                 <Link
                   to="/keuangan/modul"
-                  className="p-3 rounded-xl border border-slate-200 hover:border-[#7C1248]/40 text-xs font-semibold text-slate-700"
+                  className="p-3 rounded-xl border border-slate-200 hover:border-[#EA580C]/40 text-xs font-semibold text-slate-700"
                 >
                   Stok Modul & Bahan Ajar
                 </Link>
@@ -354,7 +354,7 @@ export function DashboardPage() {
             <button
               type="submit"
               disabled={savingTarget}
-              className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold disabled:opacity-60"
+              className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold disabled:opacity-60"
             >
               {savingTarget ? 'Menyimpan...' : 'Simpan Target'}
             </button>

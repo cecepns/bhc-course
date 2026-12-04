@@ -183,7 +183,7 @@ export function JadwalKelasKosongPage() {
           <button
             type="button"
             onClick={() => openAssign()}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Tempatkan Siswa
@@ -198,7 +198,7 @@ export function JadwalKelasKosongPage() {
             type="button"
             onClick={() => setTab('slot')}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
-              tab === 'slot' ? 'bg-[#7C1248] text-white' : 'text-slate-600 hover:bg-slate-50'
+              tab === 'slot' ? 'bg-[#EA580C] text-white' : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             Slot Kelas Kosong ({kelasList.length})
@@ -207,7 +207,7 @@ export function JadwalKelasKosongPage() {
             type="button"
             onClick={() => setTab('jadwal')}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
-              tab === 'jadwal' ? 'bg-[#7C1248] text-white' : 'text-slate-600 hover:bg-slate-50'
+              tab === 'jadwal' ? 'bg-[#EA580C] text-white' : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             Daftar Jadwal Siswa
@@ -232,7 +232,7 @@ export function JadwalKelasKosongPage() {
                 type="checkbox"
                 checked={tersediaOnly}
                 onChange={(e) => setTersediaOnly(e.target.checked)}
-                className="rounded text-[#7C1248] focus:ring-[#7C1248]"
+                className="rounded text-[#EA580C] focus:ring-[#EA580C]"
               />
               Hanya Kelas Tersedia
             </label>
@@ -310,7 +310,7 @@ export function JadwalKelasKosongPage() {
                     type="button"
                     disabled={isFull}
                     onClick={() => openAssign(k.id)}
-                    className="mt-4 w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-[#7C1248] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition-colors"
+                    className="mt-4 w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-[#EA580C] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition-colors"
                   >
                     {isFull ? 'Kelas Sudah Penuh' : 'Daftarkan Siswa ke Kelas Ini'}
                   </button>
@@ -375,7 +375,7 @@ export function JadwalKelasKosongPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold disabled:opacity-60"
+              className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold disabled:opacity-60"
             >
               {saving ? 'Menyimpan...' : 'Simpan Jadwal'}
             </button>

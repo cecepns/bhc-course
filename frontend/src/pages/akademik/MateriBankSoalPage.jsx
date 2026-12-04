@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect } from '@/components/AppSelect';
-import { JENJANG_FILTER_OPTIONS, JENJANG_OPTIONS } from '@/utils/options';
+import { useJenjangMapel } from '@/hooks/useJenjangMapel';
 import { useAuth } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
@@ -55,6 +55,7 @@ const INITIAL_FORM = {
 
 export function MateriBankSoalPage() {
   const { user } = useAuth();
+  const { jenjangMapelOptions, jenjangMapelFilterOptions, mapelOnlyOptions } = useJenjangMapel();
   const isReviewer = ['owner', 'admin'].includes(user?.role);
 
   const [rows, setRows] = useState([]);
@@ -210,7 +211,7 @@ export function MateriBankSoalPage() {
       render: (r) => (
         <div className="max-w-md">
           <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-            <span className="px-2 py-0.5 rounded-md bg-pink-50 text-[#7C1248] text-[11px] font-bold">
+            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-[#EA580C] text-[11px] font-bold">
               {r.jenis}
             </span>
             <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
@@ -234,7 +235,7 @@ export function MateriBankSoalPage() {
             href={getAssetUrl(r.file_url)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C1248] hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:underline"
           >
             <Download className="w-3.5 h-3.5" />
             Unduh
@@ -279,7 +280,7 @@ export function MateriBankSoalPage() {
             <button
               type="button"
               onClick={() => openReviewModal(r)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-50 text-[#7C1248] hover:bg-pink-100 text-xs font-semibold"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-[#EA580C] hover:bg-amber-100 text-xs font-semibold"
               title="Cek & Setujui Materi"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -291,7 +292,7 @@ export function MateriBankSoalPage() {
               <button
                 type="button"
                 onClick={() => openEdit(r)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -318,7 +319,7 @@ export function MateriBankSoalPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Buat Materi / Soal
@@ -341,7 +342,7 @@ export function MateriBankSoalPage() {
               <AppSelect options={JENIS_FILTER_OPTIONS} value={jenisFilter} onChange={(val) => setJenisFilter(val)} />
             </div>
             <div className="w-44">
-              <AppSelect options={JENJANG_FILTER_OPTIONS} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
+              <AppSelect options={jenjangMapelFilterOptions} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
             </div>
             <div className="w-48">
               <AppSelect
@@ -369,7 +370,7 @@ export function MateriBankSoalPage() {
         {detailRow && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-50 text-[#7C1248]">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-[#EA580C]">
                 {detailRow.jenis}
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
@@ -403,14 +404,14 @@ export function MateriBankSoalPage() {
             {detailRow.file_url && (
               <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                  <FileText className="w-4 h-4 text-[#7C1248]" />
+                  <FileText className="w-4 h-4 text-[#EA580C]" />
                   Dokumen Materi / Soal
                 </div>
                 <a
                   href={getAssetUrl(detailRow.file_url)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#7C1248] text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Buka / Unduh File
@@ -456,7 +457,7 @@ export function MateriBankSoalPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <CheckCircle2 className="w-4 h-4" />
               {saving ? 'Menyimpan...' : 'Simpan Hasil Cek'}
@@ -493,7 +494,7 @@ export function MateriBankSoalPage() {
             </FormField>
             <FormField label="Jenjang / Program" required>
               <AppSelect
-                options={JENJANG_OPTIONS}
+                options={jenjangMapelOptions}
                 value={form.jenjang}
                 onChange={(val) => setForm((f) => ({ ...f, jenjang: val }))}
               />
@@ -501,12 +502,18 @@ export function MateriBankSoalPage() {
             <FormField label="Mata Pelajaran" required>
               <input
                 type="text"
-                placeholder="Contoh: Baca Tulis AHE, Matematika, Bahasa Inggris"
+                list="master-mapel-list"
+                placeholder="Contoh: Baca Tulis, Matematika, Bahasa Inggris"
                 className={inputClass}
                 value={form.mata_pelajaran}
                 onChange={(e) => setForm((f) => ({ ...f, mata_pelajaran: e.target.value }))}
                 required
               />
+              <datalist id="master-mapel-list">
+                {mapelOnlyOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value} />
+                ))}
+              </datalist>
             </FormField>
             <FormField label="Tingkat Kesulitan">
               <AppSelect
@@ -538,7 +545,7 @@ export function MateriBankSoalPage() {
 
           <FormField label="Upload File PDF / Gambar Soal (Opsional)">
             <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-600">
-              <Upload className="w-4 h-4 text-[#7C1248]" />
+              <Upload className="w-4 h-4 text-[#EA580C]" />
               <span>{uploadFile ? uploadFile.name : 'Pilih file PDF / gambar materi atau soal...'}</span>
               <input
                 type="file"
@@ -560,7 +567,7 @@ export function MateriBankSoalPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <BookOpen className="w-4 h-4" />
               {saving ? 'Menyimpan...' : 'Simpan Materi'}

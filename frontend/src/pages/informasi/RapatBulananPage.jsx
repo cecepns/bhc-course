@@ -171,7 +171,7 @@ export function RapatBulananPage() {
       label: 'Judul & Pimpinan Rapat',
       render: (r) => (
         <div className="max-w-md">
-          <p className="font-semibold text-[#7C1248]">{r.judul_rapat}</p>
+          <p className="font-semibold text-[#EA580C]">{r.judul_rapat}</p>
           <p className="text-xs text-slate-500">Pimpinan: {r.pimpinan_rapat}</p>
         </div>
       ),
@@ -192,7 +192,7 @@ export function RapatBulananPage() {
           <button
             type="button"
             onClick={() => setDetailRow(r)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-50 text-[#7C1248] hover:bg-pink-100 text-xs font-semibold"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-[#EA580C] hover:bg-amber-100 text-xs font-semibold"
           >
             <Eye className="w-3.5 h-3.5" />
             Notulensi
@@ -200,7 +200,7 @@ export function RapatBulananPage() {
           <button
             type="button"
             onClick={() => printNotulensiRapat(r, settings)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
             title="Cetak / Simpan PDF Notulensi"
           >
             <Printer className="w-4 h-4" />
@@ -210,7 +210,7 @@ export function RapatBulananPage() {
               <button
                 type="button"
                 onClick={() => openEdit(r)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -238,7 +238,7 @@ export function RapatBulananPage() {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               Buat Notulensi Rapat
@@ -317,7 +317,7 @@ export function RapatBulananPage() {
 
             <div>
               <p className="text-xs font-bold uppercase text-slate-500 mb-1">Hasil Keputusan</p>
-              <div className="p-3 rounded-xl border border-pink-100 bg-pink-50/40 text-sm text-slate-800 whitespace-pre-line">
+              <div className="p-3 rounded-xl border border-amber-100 bg-amber-50/40 text-sm text-slate-800 whitespace-pre-line">
                 {detailRow.hasil_keputusan}
               </div>
             </div>
@@ -444,7 +444,7 @@ export function RapatBulananPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <CalendarDays className="w-4 h-4" />
               {saving ? 'Menyimpan...' : 'Simpan Notulensi'}

@@ -221,7 +221,7 @@ export function TrialClassPage() {
   };
 
   const buildWaTrialUrl = (row) => {
-    const lembaga = settings.nama_lembaga || 'Rumah Belajar Anak Hebat';
+    const lembaga = settings.nama_lembaga || 'BHC COURSE';
     const alamat = settings.alamat_lembaga || 'lokasi kami';
     const pesan = `Halo ${row.nama_ortu || 'Bapak/Ibu Orang Tua'} dari Ananda *${row.nama_siswa}* (${row.kelas_saat_ini} - ${row.sekolah}),\n\nTerima kasih telah mendaftar *Program Trial Class Libur Semester ${row.semester} (${row.tahun})* di ${lembaga}.\n\nBerikut informasi jadwal Trial Class:\n• Program Minat: ${row.program_minat}\n• Tanggal: ${formatTanggal(row.tanggal_pelaksanaan)}\n• Waktu: ${row.jam_pelaksanaan} WIB\n• Tempat: ${alamat}\n\nMohon konfirmasi kehadirannya ya Bapak/Ibu. Terima kasih.`;
     return buildWhatsAppUrl(row.no_hp_ortu, pesan);
@@ -239,7 +239,7 @@ export function TrialClassPage() {
           <p className="text-xs text-slate-500">
             Kelas <span className="font-semibold text-slate-700">{r.kelas_saat_ini}</span> • {r.sekolah}
           </p>
-          <p className="text-[11px] font-semibold text-[#7C1248] mt-0.5">{r.program_minat}</p>
+          <p className="text-[11px] font-semibold text-[#EA580C] mt-0.5">{r.program_minat}</p>
         </div>
       ),
     },
@@ -258,7 +258,7 @@ export function TrialClassPage() {
       label: 'Waktu Pelaksanaan',
       render: (r) => (
         <div>
-          <span className="inline-flex px-2 py-0.5 rounded-md bg-pink-50 text-[#7C1248] text-[11px] font-bold">
+          <span className="inline-flex px-2 py-0.5 rounded-md bg-amber-50 text-[#EA580C] text-[11px] font-bold">
             Semester {r.semester} ({r.tahun})
           </span>
           <p className="text-xs font-semibold text-slate-800 mt-1">{formatTanggal(r.tanggal_pelaksanaan)}</p>
@@ -320,7 +320,7 @@ export function TrialClassPage() {
           <button
             type="button"
             onClick={() => openEdit(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
           >
             <Pencil className="w-4 h-4" />
           </button>
@@ -345,7 +345,7 @@ export function TrialClassPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Tambah Peserta Trial
@@ -358,7 +358,7 @@ export function TrialClassPage() {
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-slate-500">Total Peserta Trial Class</p>
-            <Users className="w-4 h-4 text-[#7C1248]" />
+            <Users className="w-4 h-4 text-[#EA580C]" />
           </div>
           <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">{stats.summary?.total_all || 0}</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Akumulasi seluruh tahun</p>
@@ -398,7 +398,7 @@ export function TrialClassPage() {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-[#7C1248]" />
+            <BarChart3 className="w-5 h-5 text-[#EA580C]" />
             <div>
               <h2 className="text-sm font-bold text-slate-900">Grafik Peserta Trial Class dari Tahun ke Tahun</h2>
               <p className="text-xs text-slate-500">Perbandingan jumlah peserta Semester 1 vs Semester 2 per tahun</p>
@@ -412,7 +412,7 @@ export function TrialClassPage() {
               <span className="w-3 h-3 rounded bg-amber-500 inline-block" /> Semester 2
             </span>
             <span className="inline-flex items-center gap-1.5 text-slate-700">
-              <span className="w-3 h-3 rounded bg-[#7C1248] inline-block" /> Total Peserta
+              <span className="w-3 h-3 rounded bg-[#EA580C] inline-block" /> Total Peserta
             </span>
           </div>
         </div>
@@ -429,7 +429,7 @@ export function TrialClassPage() {
                 <div key={y.tahun} className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-base font-extrabold text-slate-900">Tahun {y.tahun}</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-pink-50 text-[#7C1248] text-xs font-bold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#EA580C] text-xs font-bold">
                       {y.total_peserta} Peserta
                     </span>
                   </div>
@@ -460,7 +460,7 @@ export function TrialClassPage() {
                         </span>
                       </div>
                       <div className="h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                        <div className="h-full bg-[#7C1248] rounded-full" style={{ width: `${Math.max(6, totalPct)}%` }} />
+                        <div className="h-full bg-[#EA580C] rounded-full" style={{ width: `${Math.max(6, totalPct)}%` }} />
                       </div>
                     </div>
                   </div>
@@ -642,7 +642,7 @@ export function TrialClassPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               {saving ? 'Menyimpan...' : 'Simpan Peserta'}
             </button>

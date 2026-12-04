@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Save, MapPin, MessageCircle, Sliders, Building2 } from 'lucide-react';
+import { Save, MapPin, MessageCircle, Sliders, Building2, ExternalLink } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { FormField, inputClass } from '@/components/FormField';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet, requestPut } from '@/utils/request';
+
+const BHC_MAPS_URL = 'https://maps.app.goo.gl/B4EfHU27XQb6sezc8';
+const BHC_LAT = '-8.2846875';
+const BHC_LNG = '113.3853125';
+const BHC_ADDRESS =
+  'Dusun Krajan, Blok C, RT.003/RW.024, Krajang, Wonorejo, Kec. Kencong, Kabupaten Jember, Jawa Timur 68167';
 
 const PLACEHOLDERS_TAGIHAN = [
   '{nama_siswa}',
@@ -27,7 +33,6 @@ export function PengaturanPage() {
     monitor_harian: true,
     perkembangan: true,
     izin: true,
-    slip_gaji: true,
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -116,7 +121,7 @@ export function PengaturanPage() {
               onClick={() => setTab(t.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${
                 tab === t.id
-                  ? 'bg-[#7C1248] text-white border-[#7C1248]'
+                  ? 'bg-[#EA580C] text-white border-[#EA580C]'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -153,7 +158,7 @@ export function PengaturanPage() {
                         key={p}
                         type="button"
                         onClick={() => insertPlaceholder(p)}
-                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-pink-50 text-xs font-mono text-slate-700 hover:text-[#7C1248]"
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 text-xs font-mono text-slate-700 hover:text-[#EA580C]"
                       >
                         {p}
                       </button>
@@ -181,16 +186,43 @@ export function PengaturanPage() {
 
           {tab === 'absensi' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-800">Titik Koordinat Lokasi Bimbel</h3>
-                <button
-                  type="button"
-                  onClick={handleUseCurrentLocation}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  Gunakan Lokasi Saat Ini
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">Titik Koordinat Lokasi Bimbel</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Titik pusat absensi GPS tentor.{' '}
+                    <a
+                      href={BHC_MAPS_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[#EA580C] font-semibold hover:underline"
+                    >
+                      Buka Google Maps BHC
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForm((f) => ({ ...f, lokasi_lat: BHC_LAT, lokasi_lng: BHC_LNG }));
+                      toast.success('Koordinat BHC COURSE (Wonorejo, Kencong) diterapkan');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-[#EA580C] hover:bg-amber-100 text-xs font-semibold"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    Set Lokasi BHC (Kencong)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleUseCurrentLocation}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    Gunakan Lokasi Saat Ini
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <FormField label="Latitude">
@@ -223,10 +255,32 @@ export function PengaturanPage() {
               <FormField label="No. WhatsApp Lembaga">
                 <input type="text" className={inputClass} value={form.no_hp_lembaga || ''} onChange={(e) => setForm((f) => ({ ...f, no_hp_lembaga: e.target.value }))} />
               </FormField>
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 space-y-2">
                 <FormField label="Alamat Lengkap">
                   <input type="text" className={inputClass} value={form.alamat_lembaga || ''} onChange={(e) => setForm((f) => ({ ...f, alamat_lembaga: e.target.value }))} />
                 </FormField>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <a
+                    href={BHC_MAPS_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[#EA580C] font-semibold hover:underline"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    Lihat Lokasi BHC COURSE di Google Maps
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForm((f) => ({ ...f, nama_lembaga: f.nama_lembaga || 'BHC COURSE', alamat_lembaga: BHC_ADDRESS }));
+                      toast.success('Alamat resmi BHC COURSE diterapkan');
+                    }}
+                    className="text-slate-600 hover:text-[#EA580C] font-semibold underline"
+                  >
+                    Gunakan Alamat Resmi BHC COURSE
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -239,7 +293,6 @@ export function PengaturanPage() {
                 { key: 'monitor_harian', label: 'Monitor Harian' },
                 { key: 'perkembangan', label: 'Monthly Report Siswa' },
                 { key: 'izin', label: 'Pengajuan Izin' },
-                { key: 'slip_gaji', label: 'Slip Gaji Saya' },
               ].map((m) => (
                 <label key={m.key} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
                   <span className="text-sm font-semibold text-slate-700">{m.label}</span>
@@ -247,7 +300,7 @@ export function PengaturanPage() {
                     type="checkbox"
                     checked={menuGuru[m.key] !== false}
                     onChange={(e) => setMenuGuru((prev) => ({ ...prev, [m.key]: e.target.checked }))}
-                    className="w-4 h-4 accent-[#7C1248]"
+                    className="w-4 h-4 accent-[#EA580C]"
                   />
                 </label>
               ))}
@@ -258,7 +311,7 @@ export function PengaturanPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
               {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}

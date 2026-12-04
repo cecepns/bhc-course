@@ -49,6 +49,21 @@ export function AuthProvider({ children }) {
     return loggedUser;
   };
 
+  const register = async (payload) => {
+    const res = await requestPost(API_ENDPOINTS.AUTH.REGISTER, payload);
+    const { token, user: newUser, requiresApproval } = res.data || {};
+    if (token && newUser) {
+      localStorage.setItem('ahe_token', token);
+      localStorage.setItem('ahe_user', JSON.stringify(newUser));
+      setUser(newUser);
+    }
+    return {
+      user: newUser,
+      requiresApproval: Boolean(requiresApproval),
+      message: res.message,
+    };
+  };
+
   const logout = () => {
     localStorage.removeItem('ahe_token');
     localStorage.removeItem('ahe_user');
@@ -56,7 +71,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshProfile }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -49,7 +49,7 @@ export function LabaRugiPage() {
     <Layout title="Laporan Laba Rugi (Owner)">
       <PageHeader
         title="Laporan Laba Rugi (Profit & Loss)"
-        subtitle="Akses khusus Owner Rumah Belajar Anak Hebat"
+        subtitle="Akses khusus Owner BHC COURSE"
         actions={
           <div className="flex flex-wrap items-center gap-2 no-print">
             <div className="w-36">
@@ -60,7 +60,7 @@ export function LabaRugiPage() {
               type="button"
               disabled={!data}
               onClick={() => printLabaRugiReport(data, settings, user?.nama)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7C1248] hover:bg-[#640D39] disabled:opacity-50 text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-sm font-semibold"
             >
               <Printer className="w-4 h-4" />
               Cetak / Simpan PDF
@@ -85,14 +85,14 @@ export function LabaRugiPage() {
               </div>
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
                 <p className="text-xs font-semibold text-slate-500">Laba Bersih</p>
-                <p className={`text-xl font-extrabold mt-2 tabular-nums ${data.laba_bersih >= 0 ? 'text-[#7C1248]' : 'text-rose-600'}`}>
+                <p className={`text-xl font-extrabold mt-2 tabular-nums ${data.laba_bersih >= 0 ? 'text-[#EA580C]' : 'text-rose-600'}`}>
                   {formatRupiah(data.laba_bersih)}
                 </p>
               </div>
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
                 <p className="text-xs font-semibold text-slate-500">Margin Laba</p>
                 <p className="text-xl font-extrabold text-slate-900 mt-2 tabular-nums flex items-center gap-1.5">
-                  <ShieldCheck className="w-5 h-5 text-[#7C1248]" />
+                  <ShieldCheck className="w-5 h-5 text-[#EA580C]" />
                   {data.margin_persen}%
                 </p>
               </div>
@@ -149,7 +149,7 @@ export function LabaRugiPage() {
               {/* Tren 6 Bulan Terakhir */}
               <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-5">
-                  <TrendingUp className="w-4 h-4 text-[#7C1248]" />
+                  <TrendingUp className="w-4 h-4 text-[#EA580C]" />
                   Tren Pendapatan vs Pengeluaran (6 Bulan)
                 </h3>
                 <div className="space-y-4">

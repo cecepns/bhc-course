@@ -3,10 +3,12 @@ import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 
 import { LoginPage } from '@/pages/LoginPage';
+import { RegisterPage } from '@/pages/RegisterPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { SiswaPage } from '@/pages/master/SiswaPage';
 import { GuruPage } from '@/pages/master/GuruPage';
 import { ProgramPage } from '@/pages/master/ProgramPage';
+import { JenjangMapelPage } from '@/pages/master/JenjangMapelPage';
 import { AbsensiGuruAdminPage } from '@/pages/master/AbsensiGuruAdminPage';
 import { HariLiburPage, IzinGuruAdminPage } from '@/pages/master/IzinLiburPage';
 import { JadwalKelasKosongPage } from '@/pages/akademik/JadwalKelasKosongPage';
@@ -26,7 +28,7 @@ import { LabaRugiPage } from '@/pages/keuangan/LabaRugiPage';
 import { PengaturanPage } from '@/pages/PengaturanPage';
 import { ProfilPage, UsersPage } from '@/pages/UsersPage';
 import { GuruAbsensiPage } from '@/pages/guru/GuruAbsensiPage';
-import { GuruIzinPage, GuruJadwalPage, GuruSlipGajiPage } from '@/pages/guru/GuruExtrasPage';
+import { GuruIzinPage, GuruJadwalPage } from '@/pages/guru/GuruExtrasPage';
 import { OrtuDashboardPage } from '@/pages/ortu/OrtuDashboardPage';
 import { OrtuKehadiranPage, OrtuPembayaranPage, OrtuPerkembanganPage } from '@/pages/ortu/OrtuPages';
 import { KumpulanSopPage, SopGuruPage, SopOrtuPage } from '@/pages/informasi/SopPage';
@@ -49,7 +51,7 @@ function ProtectedRoute({ roles, children }) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="w-8 h-8 rounded-full border-4 border-[#7C1248] border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-4 border-[#EA580C] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -74,6 +76,7 @@ export default function App() {
         <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/" element={<HomeRedirect />} />
 
           {/* Owner & Admin */}
@@ -83,6 +86,7 @@ export default function App() {
           <Route path="/master/absensi-guru" element={<ProtectedRoute roles={['owner', 'admin']}><AbsensiGuruAdminPage /></ProtectedRoute>} />
           <Route path="/master/izin-guru" element={<ProtectedRoute roles={['owner', 'admin']}><IzinGuruAdminPage /></ProtectedRoute>} />
           <Route path="/master/program" element={<ProtectedRoute roles={['owner', 'admin']}><ProgramPage /></ProtectedRoute>} />
+          <Route path="/master/jenjang-mapel" element={<ProtectedRoute roles={['owner', 'admin']}><JenjangMapelPage /></ProtectedRoute>} />
           <Route path="/master/hari-libur" element={<ProtectedRoute roles={['owner', 'admin']}><HariLiburPage /></ProtectedRoute>} />
 
           <Route path="/akademik/jadwal" element={<ProtectedRoute roles={['owner', 'admin']}><JadwalKelasKosongPage /></ProtectedRoute>} />
@@ -128,7 +132,6 @@ export default function App() {
           <Route path="/guru/monitor-harian" element={<ProtectedRoute roles={['guru']}><MonitorHarianPage /></ProtectedRoute>} />
           <Route path="/guru/perkembangan" element={<ProtectedRoute roles={['guru']}><PerkembanganPage /></ProtectedRoute>} />
           <Route path="/guru/izin" element={<ProtectedRoute roles={['guru']}><GuruIzinPage /></ProtectedRoute>} />
-          <Route path="/guru/slip-gaji" element={<ProtectedRoute roles={['guru']}><GuruSlipGajiPage /></ProtectedRoute>} />
 
           {/* Portal Orang Tua */}
           <Route path="/ortu" element={<ProtectedRoute roles={['ortu']}><OrtuDashboardPage /></ProtectedRoute>} />

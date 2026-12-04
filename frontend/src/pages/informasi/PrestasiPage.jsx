@@ -171,7 +171,7 @@ export function PrestasiPage() {
       label: 'Prestasi / Pencapaian',
       render: (r) => (
         <div className="max-w-md">
-          <p className="font-semibold text-[#7C1248]">{r.judul_prestasi}</p>
+          <p className="font-semibold text-[#EA580C]">{r.judul_prestasi}</p>
           {r.keterangan && <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{r.keterangan}</p>}
         </div>
       ),
@@ -201,7 +201,7 @@ export function PrestasiPage() {
             <button
               type="button"
               onClick={() => setPreviewRow(r)}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
               title="Lihat Foto Piagam"
             >
               <ImageIcon className="w-4 h-4" />
@@ -212,7 +212,7 @@ export function PrestasiPage() {
               <button
                 type="button"
                 onClick={() => openEdit(r)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#7C1248] hover:bg-pink-50"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -234,13 +234,13 @@ export function PrestasiPage() {
     <Layout title="Prestasi Siswa">
       <PageHeader
         title="Prestasi Siswa"
-        subtitle="Dokumentasi pencapaian akademik dan lomba siswa Rumah Belajar Anak Hebat"
+        subtitle="Dokumentasi pencapaian akademik dan lomba siswa BHC COURSE"
         actions={
           canEdit && (
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] hover:bg-[#640D39] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               Catat Prestasi
@@ -384,7 +384,7 @@ export function PrestasiPage() {
 
           <FormField label="Foto Piagam / Dokumentasi (Opsional)">
             <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-600">
-              <Upload className="w-4 h-4 text-[#7C1248]" />
+              <Upload className="w-4 h-4 text-[#EA580C]" />
               <span>{fotoFile ? fotoFile.name : 'Pilih foto piala / piagam...'}</span>
               <input
                 type="file"
@@ -406,7 +406,7 @@ export function PrestasiPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               {saving ? 'Menyimpan...' : 'Simpan Prestasi'}
             </button>

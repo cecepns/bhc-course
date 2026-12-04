@@ -15,7 +15,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
 import { buildWhatsAppUrl, formatRupiah, formatTanggal } from '@/utils/format';
-import { JENJANG_FILTER_OPTIONS, JENJANG_OPTIONS } from '@/utils/options';
+import { useJenjangMapel } from '@/hooks/useJenjangMapel';
 import {
   copyAllPaketFlyer,
   copySinglePaketFlyer,
@@ -34,6 +34,7 @@ function parsePlan(str) {
 }
 
 export function PaketSppPage() {
+  const { jenjangMapelOptions, jenjangMapelFilterOptions } = useJenjangMapel();
   const [tab, setTab] = useState('langganan'); // 'langganan' | 'master'
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
@@ -232,7 +233,7 @@ export function PaketSppPage() {
       label: 'Paket & Periode',
       render: (r) => (
         <div>
-          <p className="font-bold text-[#7C1248]">{r.nama_paket}</p>
+          <p className="font-bold text-[#EA580C]">{r.nama_paket}</p>
           <p className="text-xs text-slate-500">
             {formatTanggal(r.tanggal_mulai)} s/d {formatTanggal(r.tanggal_selesai)}
           </p>
@@ -251,7 +252,7 @@ export function PaketSppPage() {
               <span className="text-slate-400">/ {formatRupiah(r.total_tagihan)}</span>
             </div>
             <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div className={`h-full rounded-full ${r.status === 'lunas' ? 'bg-emerald-500' : 'bg-[#7C1248]'}`} style={{ width: `${pct}%` }} />
+              <div className={`h-full rounded-full ${r.status === 'lunas' ? 'bg-emerald-500' : 'bg-[#EA580C]'}`} style={{ width: `${pct}%` }} />
             </div>
             <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
               Cicilan {r.cicilan_ke_terakhir}/{r.maks_cicilan} • Sisa: <strong className="text-rose-600">{formatRupiah(r.sisa_tagihan)}</strong>
@@ -273,7 +274,7 @@ export function PaketSppPage() {
               <button
                 type="button"
                 onClick={() => openBayarCicilan(r)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7C1248] hover:bg-[#640D39] text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold"
               >
                 <Wallet className="w-3.5 h-3.5" />
                 Bayar Cicilan
@@ -281,7 +282,7 @@ export function PaketSppPage() {
               <a
                 href={buildWhatsAppUrl(
                   r.no_hp_ortu,
-                  `Assalamu’alaikum Ayah/Bunda 🙏\n\nMengingatkan sisa cicilan *${r.nama_paket}* Ananda *${r.nama_siswa}*:\n💰 Total Paket: ${formatRupiah(r.total_tagihan)}\n✅ Sudah Dibayar: ${formatRupiah(r.total_terbayar)}\n📌 Sisa Tagihan: *${formatRupiah(r.sisa_tagihan)}*\n\nPembayaran dapat ditransfer ke ${settings.bank_nama || 'BCA'} a/n ${settings.bank_atas_nama || 'Irma Indriani'} (${settings.bank_no_rek || '1970542236'}) atau tunai di Rumah Belajar. Terima kasih 🙏`
+                  `Assalamu’alaikum Ayah/Bunda 🙏\n\nMengingatkan sisa cicilan *${r.nama_paket}* Ananda *${r.nama_siswa}*:\n💰 Total Paket: ${formatRupiah(r.total_tagihan)}\n✅ Sudah Dibayar: ${formatRupiah(r.total_terbayar)}\n📌 Sisa Tagihan: *${formatRupiah(r.sisa_tagihan)}*\n\nPembayaran dapat ditransfer ke ${settings.bank_nama || 'BCA'} a/n ${settings.bank_atas_nama || 'Irma Indriani'} (${settings.bank_no_rek || '1970542236'}) atau tunai di BHC COURSE. Terima kasih 🙏`
                 )}
                 target="_blank"
                 rel="noreferrer"
@@ -337,7 +338,7 @@ export function PaketSppPage() {
                 });
                 setEnrollOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               Daftarkan Paket Siswa
@@ -405,7 +406,7 @@ export function PaketSppPage() {
                   });
                   setPaketModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
               >
                 <Plus className="w-4 h-4" />
                 Tambah Master Paket
@@ -420,21 +421,21 @@ export function PaketSppPage() {
           <button
             type="button"
             onClick={() => setTab('langganan')}
-            className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'langganan' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+            className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'langganan' ? 'bg-[#EA580C] text-white' : 'text-slate-600'}`}
           >
             Langganan &amp; Cicilan Siswa
           </button>
           <button
             type="button"
             onClick={() => setTab('master')}
-            className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'master' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+            className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'master' ? 'bg-[#EA580C] text-white' : 'text-slate-600'}`}
           >
             Daftar Paket SPP ({pakets.length})
           </button>
         </div>
 
         <div className="w-56">
-          <AppSelect options={JENJANG_FILTER_OPTIONS} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
+          <AppSelect options={jenjangMapelFilterOptions} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
         </div>
       </div>
 
@@ -666,7 +667,7 @@ export function PaketSppPage() {
                   bayar_awal: Math.min(newTotal, Number(f.bayar_awal || newTotal)),
                 }));
               }}
-              className="w-4 h-4 accent-[#7C1248]"
+              className="w-4 h-4 accent-[#EA580C]"
             />
             <span className="font-medium text-slate-700">
               Sertakan Biaya Pendaftaran + Media Belajar ({formatRupiah(selectedPaket?.biaya_pendaftaran_default || 150000)})
@@ -674,7 +675,7 @@ export function PaketSppPage() {
           </label>
 
           {selectedPaket && (
-            <div className="p-4 rounded-xl bg-pink-50/70 border border-pink-100 text-xs space-y-1">
+            <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-100 text-xs space-y-1">
               <div className="flex justify-between">
                 <span>Komponen SPP ({selectedPaket.durasi_bulan} bln, diskon {selectedPaket.diskon_spp_persen}%):</span>
                 <strong className="tabular-nums">{formatRupiah(selectedPaket.harga_spp_paket)}</strong>
@@ -685,7 +686,7 @@ export function PaketSppPage() {
                   {formatRupiah(enrollForm.termasuk_pendaftaran ? selectedPaket.biaya_pendaftaran_default : 0)}
                 </strong>
               </div>
-              <div className="flex justify-between text-sm font-extrabold text-[#7C1248] pt-1.5 border-t border-pink-200">
+              <div className="flex justify-between text-sm font-extrabold text-[#EA580C] pt-1.5 border-t border-amber-200">
                 <span>Total Tagihan Paket:</span>
                 <span className="tabular-nums">{formatRupiah(calculatedTotal)}</span>
               </div>
@@ -720,7 +721,7 @@ export function PaketSppPage() {
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setEnrollOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan Paket'}</button>
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan Paket'}</button>
           </div>
         </form>
       </Modal>
@@ -779,7 +780,7 @@ export function PaketSppPage() {
             </FormField>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setBayarModal(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">{saving ? 'Memproses...' : 'Catat Cicilan'}</button>
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">{saving ? 'Memproses...' : 'Catat Cicilan'}</button>
             </div>
           </form>
         )}
@@ -797,7 +798,7 @@ export function PaketSppPage() {
             </FormField>
             <FormField label="Jenjang / Mapel" required>
               <AppSelect
-                options={JENJANG_OPTIONS}
+                options={jenjangMapelOptions}
                 value={paketForm.jenjang || 'TK-SD'}
                 onChange={(val) => setPaketForm((f) => ({ ...f, jenjang: val }))}
               />
@@ -829,7 +830,7 @@ export function PaketSppPage() {
           </FormField>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setPaketModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">{saving ? 'Menyimpan...' : 'Simpan'}</button>
           </div>
         </form>
       </Modal>

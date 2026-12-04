@@ -43,7 +43,7 @@ export function GuruJadwalPage() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <School className="w-4 h-4 text-[#7C1248]" />
+                  <School className="w-4 h-4 text-[#EA580C]" />
                   {k.nama_kelas}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">{k.nama_program}</p>
@@ -120,7 +120,7 @@ export function GuruIzinPage() {
       <PageHeader
         title="Pengajuan Izin Saya"
         actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">
+          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
             <Plus className="w-4 h-4" />
             Ajukan Izin
           </button>
@@ -160,7 +160,7 @@ export function GuruIzinPage() {
           </FormField>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-[#7C1248] text-white text-sm font-semibold">Kirim</button>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">Kirim</button>
           </div>
         </form>
       </Modal>
@@ -197,7 +197,7 @@ export function GuruSlipGajiPage() {
     { key: 'gaji_pokok', label: 'Gaji Pokok', render: (r) => <span className="tabular-nums">{formatRupiah(r.gaji_pokok)}</span> },
     { key: 'bonus', label: 'Bonus', render: (r) => <span className="text-emerald-600 tabular-nums">+{formatRupiah(r.total_bonus)}</span> },
     { key: 'kasbon', label: 'Kasbon', render: (r) => <span className="text-rose-600 tabular-nums">-{formatRupiah(r.total_kasbon)}</span> },
-    { key: 'gaji_bersih', label: 'Gaji Bersih', render: (r) => <span className="font-extrabold text-[#7C1248] tabular-nums">{formatRupiah(r.gaji_bersih)}</span> },
+    { key: 'gaji_bersih', label: 'Gaji Bersih', render: (r) => <span className="font-extrabold text-[#EA580C] tabular-nums">{formatRupiah(r.gaji_bersih)}</span> },
   ];
 
   return (

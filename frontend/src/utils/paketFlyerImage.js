@@ -55,7 +55,7 @@ export function getPaketTheme(durasi) {
   if (d >= 12) {
     return {
       headerBg: '#B45309',
-      accent: '#7C1248',
+      accent: '#EA580C',
       border: '#F59E0B',
       softBg: '#FFFBEB',
       softBorder: '#FDE68A',
@@ -285,7 +285,7 @@ export async function generateSinglePaketFlyerBlob(paket, settings = {}) {
   ctx.fillRect(0, 0, width, height);
 
   // Decorative corners
-  ctx.fillStyle = 'rgba(124, 18, 72, 0.06)';
+  ctx.fillStyle = 'rgba(234, 88, 12, 0.08)';
   ctx.beginPath();
   ctx.arc(width, 0, 220, 0, Math.PI * 2);
   ctx.fill();
@@ -296,7 +296,7 @@ export async function generateSinglePaketFlyerBlob(paket, settings = {}) {
   // Header Brand
   const logoSize = 96;
   try {
-    const img = await loadImage('/logo.jpeg');
+    const img = await loadImage('/logo.png');
     ctx.save();
     drawRoundedRect(ctx, 56, 44, logoSize, logoSize, 20);
     ctx.clip();
@@ -307,10 +307,10 @@ export async function generateSinglePaketFlyerBlob(paket, settings = {}) {
   }
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#7C1248';
+  ctx.fillStyle = '#EA580C';
   ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(
-    String(settings.nama_lembaga || 'RUMAH BELAJAR ANAK HEBAT').toUpperCase(),
+    String(settings.nama_lembaga || 'BHC COURSE').toUpperCase(),
     width / 2 + 30,
     82
   );
@@ -326,7 +326,7 @@ export async function generateSinglePaketFlyerBlob(paket, settings = {}) {
   // Program pill
   const progPillW = 540;
   drawRoundedRect(ctx, width / 2 - progPillW / 2, 160, progPillW, 42, 21);
-  ctx.fillStyle = '#4C0D2E';
+  ctx.fillStyle = '#9A3412';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
@@ -348,7 +348,7 @@ export async function generateSinglePaketFlyerBlob(paket, settings = {}) {
 
   // Bottom Contact Bar
   drawRoundedRect(ctx, 72, 1080, width - 144, 96, 20);
-  ctx.fillStyle = '#7C1248';
+  ctx.fillStyle = '#EA580C';
   ctx.fill();
 
   ctx.fillStyle = '#FFFFFF';
@@ -358,10 +358,10 @@ export async function generateSinglePaketFlyerBlob(paket, settings = {}) {
     width / 2,
     1122
   );
-  ctx.fillStyle = '#FBCFE8';
+  ctx.fillStyle = '#FEF3C7';
   ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(
-    `${settings.alamat_lembaga || 'Rumah Belajar Anak Hebat'} • Tempat Belajar & Bertumbuh Bersama`,
+    `${settings.alamat_lembaga || 'Wonorejo, Kec. Kencong, Kab. Jember'} • Tempat Belajar & Bertumbuh Bersama`,
     width / 2,
     1154
   );
@@ -388,7 +388,7 @@ export async function generateAllPaketFlyerBlob(pakets = [], settings = {}) {
 
   // Header
   try {
-    const img = await loadImage('/logo.jpeg');
+    const img = await loadImage('/logo.png');
     ctx.save();
     drawRoundedRect(ctx, 52, 36, 104, 104, 22);
     ctx.clip();
@@ -399,14 +399,14 @@ export async function generateAllPaketFlyerBlob(pakets = [], settings = {}) {
   }
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#7C1248';
+  ctx.fillStyle = '#EA580C';
   ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('PILIHAN PROGRAM BELAJAR TK - SD', width / 2 + 30, 82);
 
   ctx.fillStyle = '#334155';
   ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(
-    `${settings.nama_lembaga || 'Rumah Belajar Anak Hebat'}  •  Jadwal Belajar: Seminggu 3x`,
+    `${settings.nama_lembaga || 'BHC COURSE'}  •  Jadwal Belajar: Seminggu 3x`,
     width / 2 + 30,
     120
   );
@@ -436,7 +436,7 @@ export async function generateAllPaketFlyerBlob(pakets = [], settings = {}) {
   );
 
   drawRoundedRect(ctx, 52, footerY + 42, width - 104, 92, 20);
-  ctx.fillStyle = '#7C1248';
+  ctx.fillStyle = '#EA580C';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
@@ -445,10 +445,10 @@ export async function generateAllPaketFlyerBlob(pakets = [], settings = {}) {
     width / 2,
     footerY + 84
   );
-  ctx.fillStyle = '#FBCFE8';
+  ctx.fillStyle = '#FEF3C7';
   ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(
-    `${settings.alamat_lembaga || 'Rumah Belajar Anak Hebat'} • Tempat Belajar | Bertumbuh Bersama | Meraih Masa Depan`,
+    `${settings.alamat_lembaga || 'Wonorejo, Kec. Kencong, Kab. Jember'} • Tempat Belajar | Bertumbuh Bersama | Meraih Masa Depan`,
     width / 2,
     footerY + 114
   );
