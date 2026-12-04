@@ -15,6 +15,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
 import { buildWhatsAppUrl, formatRupiah, formatTanggal } from '@/utils/format';
+import { JENJANG_FILTER_OPTIONS, JENJANG_OPTIONS } from '@/utils/options';
 import {
   copyAllPaketFlyer,
   copySinglePaketFlyer,
@@ -40,6 +41,7 @@ export function PaketSppPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
   const [statusFilter, setStatusFilter] = useState('');
+  const [jenjangFilter, setJenjangFilter] = useState('');
 
   const [pakets, setPakets] = useState([]);
   const [settings, setSettings] = useState({});
@@ -69,6 +71,7 @@ export function PaketSppPage() {
   const [paketForm, setPaketForm] = useState({
     nama_paket: '',
     badge: '',
+    jenjang: 'TK-SD',
     durasi_bulan: 3,
     spp_normal_per_bulan: 150000,
     diskon_spp_persen: 5,
@@ -106,6 +109,7 @@ export function PaketSppPage() {
           limit,
           search: debouncedSearch,
           status: statusFilter,
+          jenjang: jenjangFilter,
         });
         setRows(res.data || []);
         setPagination(res.pagination);
@@ -115,7 +119,7 @@ export function PaketSppPage() {
         setLoading(false);
       }
     },
-    [debouncedSearch, statusFilter, pagination.limit]
+    [debouncedSearch, statusFilter, jenjangFilter, pagination.limit]
   );
 
   useEffect(() => {
@@ -124,7 +128,7 @@ export function PaketSppPage() {
 
   useEffect(() => {
     fetchLangganan(1, pagination.limit);
-  }, [debouncedSearch, statusFilter]);
+  }, [debouncedSearch, statusFilter, jenjangFilter]);
 
   const selectedPaket = pakets.find((p) => String(p.id) === String(enrollForm.paket_id));
   const calculatedTotal = selectedPaket
@@ -387,6 +391,7 @@ export function PaketSppPage() {
                   setPaketForm({
                     nama_paket: '',
                     badge: '',
+                    jenjang: 'TK-SD',
                     durasi_bulan: 3,
                     spp_normal_per_bulan: 150000,
                     diskon_spp_persen: 5,
@@ -410,21 +415,27 @@ export function PaketSppPage() {
         }
       />
 
-      <div className="inline-flex p-1 rounded-xl bg-white border border-slate-200 mb-5">
-        <button
-          type="button"
-          onClick={() => setTab('langganan')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'langganan' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
-        >
-          Langganan & Cicilan Siswa
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('master')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'master' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
-        >
-          Daftar Paket SPP ({pakets.length})
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="inline-flex p-1 rounded-xl bg-white border border-slate-200">
+          <button
+            type="button"
+            onClick={() => setTab('langganan')}
+            className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'langganan' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+          >
+            Langganan &amp; Cicilan Siswa
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('master')}
+            className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === 'master' ? 'bg-[#7C1248] text-white' : 'text-slate-600'}`}
+          >
+            Daftar Paket SPP ({pakets.length})
+          </button>
+        </div>
+
+        <div className="w-56">
+          <AppSelect options={JENJANG_FILTER_OPTIONS} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
+        </div>
       </div>
 
       {tab === 'langganan' ? (
@@ -454,7 +465,9 @@ export function PaketSppPage() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-          {pakets.map((p) => {
+          {pakets
+            .filter((p) => !jenjangFilter || p.jenjang === jenjangFilter)
+            .map((p) => {
             const plan = parsePlan(p.rencana_cicilan_default);
             const normalTotal = Number(p.spp_normal_per_bulan) * Number(p.durasi_bulan) + Number(p.biaya_pendaftaran_default);
             const savings = Math.max(0, normalTotal - Number(p.total_paket_baru));
@@ -481,7 +494,7 @@ export function PaketSppPage() {
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-white/85 pr-7">
-                      {p.badge || `Program ${p.durasi_bulan} Bulan`}
+                      {p.jenjang || 'TK-SD'} • {p.badge || `Program ${p.durasi_bulan} Bulan`}
                     </p>
                     <h3 className="text-xl font-extrabold mt-0.5 tracking-tight">{p.nama_paket}</h3>
                   </div>
@@ -781,6 +794,13 @@ export function PaketSppPage() {
             </FormField>
             <FormField label="Label Badge">
               <input type="text" className={inputClass} value={paketForm.badge || ''} onChange={(e) => setPaketForm((f) => ({ ...f, badge: e.target.value }))} />
+            </FormField>
+            <FormField label="Jenjang / Mapel" required>
+              <AppSelect
+                options={JENJANG_OPTIONS}
+                value={paketForm.jenjang || 'TK-SD'}
+                onChange={(val) => setPaketForm((f) => ({ ...f, jenjang: val }))}
+              />
             </FormField>
             <FormField label="Durasi (Bulan)" required>
               <input type="number" min={1} className={inputClass} value={paketForm.durasi_bulan} onChange={(e) => setPaketForm((f) => ({ ...f, durasi_bulan: e.target.value }))} required />

@@ -29,6 +29,12 @@ import { GuruAbsensiPage } from '@/pages/guru/GuruAbsensiPage';
 import { GuruIzinPage, GuruJadwalPage, GuruSlipGajiPage } from '@/pages/guru/GuruExtrasPage';
 import { OrtuDashboardPage } from '@/pages/ortu/OrtuDashboardPage';
 import { OrtuKehadiranPage, OrtuPembayaranPage, OrtuPerkembanganPage } from '@/pages/ortu/OrtuPages';
+import { KumpulanSopPage, SopGuruPage, SopOrtuPage } from '@/pages/informasi/SopPage';
+import { PrestasiPage } from '@/pages/informasi/PrestasiPage';
+import { TestimoniPage } from '@/pages/informasi/TestimoniPage';
+import { RapatBulananPage } from '@/pages/informasi/RapatBulananPage';
+import { MateriBankSoalPage } from '@/pages/akademik/MateriBankSoalPage';
+import { TrialClassPage } from '@/pages/akademik/TrialClassPage';
 
 function getHomePath(role) {
   if (role === 'guru') return '/guru/absensi';
@@ -81,7 +87,17 @@ export default function App() {
           <Route path="/akademik/kelas" element={<ProtectedRoute roles={['owner', 'admin']}><KelasPage /></ProtectedRoute>} />
           <Route path="/akademik/monitor-harian" element={<ProtectedRoute roles={['owner', 'admin']}><MonitorHarianPage /></ProtectedRoute>} />
           <Route path="/akademik/perkembangan" element={<ProtectedRoute roles={['owner', 'admin']}><PerkembanganPage /></ProtectedRoute>} />
+          <Route path="/akademik/materi-soal" element={<ProtectedRoute roles={['owner', 'admin', 'guru']}><MateriBankSoalPage /></ProtectedRoute>} />
+          <Route path="/akademik/trial-class" element={<ProtectedRoute roles={['owner', 'admin']}><TrialClassPage /></ProtectedRoute>} />
           <Route path="/akademik/leaderboard-guru" element={<ProtectedRoute roles={['owner', 'admin']}><LeaderboardGuruPage /></ProtectedRoute>} />
+
+          {/* SOP, Rapat, Prestasi & Testimoni */}
+          <Route path="/informasi/kumpulan-sop" element={<ProtectedRoute roles={['owner', 'admin']}><KumpulanSopPage /></ProtectedRoute>} />
+          <Route path="/informasi/sop-guru" element={<ProtectedRoute roles={['owner', 'admin', 'guru']}><SopGuruPage /></ProtectedRoute>} />
+          <Route path="/informasi/sop-ortu" element={<ProtectedRoute roles={['owner', 'admin', 'ortu']}><SopOrtuPage /></ProtectedRoute>} />
+          <Route path="/informasi/rapat-bulanan" element={<ProtectedRoute roles={['owner', 'admin', 'guru']}><RapatBulananPage /></ProtectedRoute>} />
+          <Route path="/informasi/prestasi" element={<ProtectedRoute roles={['owner', 'admin', 'guru', 'ortu']}><PrestasiPage /></ProtectedRoute>} />
+          <Route path="/informasi/testimoni" element={<ProtectedRoute roles={['owner', 'admin', 'guru', 'ortu']}><TestimoniPage /></ProtectedRoute>} />
 
           <Route path="/keuangan/pembayaran" element={<ProtectedRoute roles={['owner', 'admin']}><PembayaranPage /></ProtectedRoute>} />
           <Route path="/keuangan/paket-spp" element={<ProtectedRoute roles={['owner', 'admin']}><PaketSppPage /></ProtectedRoute>} />

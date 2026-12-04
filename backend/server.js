@@ -851,19 +851,23 @@ app.get(
   asyncHandler(async (req, res) => {
     const { page, limit, offset, search, sortBy, sortOrder } = parsePagination(
       req.query,
-      ['id', 'kode', 'nama_program', 'kategori', 'biaya_spp'],
+      ['id', 'kode', 'nama_program', 'kategori', 'jenjang', 'biaya_spp'],
       'id'
     );
     const where = ['1=1'];
     const params = [];
 
     if (search) {
-      where.push('(nama_program LIKE ? OR kode LIKE ?)');
-      params.push(`%${search}%`, `%${search}%`);
+      where.push('(nama_program LIKE ? OR kode LIKE ? OR jenjang LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
     if (req.query.kategori) {
       where.push('kategori = ?');
       params.push(req.query.kategori);
+    }
+    if (req.query.jenjang) {
+      where.push('jenjang = ?');
+      params.push(req.query.jenjang);
     }
     if (req.query.status) {
       where.push('status = ?');
@@ -888,6 +892,7 @@ app.post(
     const kode = sanitizeStr(req.body.kode, 30).toUpperCase();
     const nama_program = sanitizeStr(req.body.nama_program, 120);
     const kategori = req.body.kategori === 'bimbel' ? 'bimbel' : 'baca';
+    const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
     const kapasitas_default = Number(req.body.kapasitas_default) || (kategori === 'baca' ? 5 : 8);
     const biaya_daftar = Number(req.body.biaya_daftar) || 0;
     const biaya_spp = Number(req.body.biaya_spp) || 0;
@@ -898,9 +903,9 @@ app.post(
     }
 
     const [result] = await pool.query(
-      `INSERT INTO program (kode, nama_program, kategori, kapasitas_default, biaya_daftar, biaya_spp, deskripsi, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'aktif')`,
-      [kode, nama_program, kategori, kapasitas_default, biaya_daftar, biaya_spp, deskripsi || null]
+      `INSERT INTO program (kode, nama_program, kategori, jenjang, kapasitas_default, biaya_daftar, biaya_spp, deskripsi, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
+      [kode, nama_program, kategori, jenjang, kapasitas_default, biaya_daftar, biaya_spp, deskripsi || null]
     );
     res.status(201).json({ success: true, message: 'Program berhasil ditambahkan', data: { id: result.insertId } });
   })
@@ -915,6 +920,7 @@ app.put(
     const kode = sanitizeStr(req.body.kode, 30).toUpperCase();
     const nama_program = sanitizeStr(req.body.nama_program, 120);
     const kategori = req.body.kategori === 'bimbel' ? 'bimbel' : 'baca';
+    const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
     const kapasitas_default = Number(req.body.kapasitas_default) || (kategori === 'baca' ? 5 : 8);
     const biaya_daftar = Number(req.body.biaya_daftar) || 0;
     const biaya_spp = Number(req.body.biaya_spp) || 0;
@@ -922,9 +928,9 @@ app.put(
     const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
 
     await pool.query(
-      `UPDATE program SET kode = ?, nama_program = ?, kategori = ?, kapasitas_default = ?, biaya_daftar = ?, biaya_spp = ?, deskripsi = ?, status = ?
+      `UPDATE program SET kode = ?, nama_program = ?, kategori = ?, jenjang = ?, kapasitas_default = ?, biaya_daftar = ?, biaya_spp = ?, deskripsi = ?, status = ?
        WHERE id = ?`,
-      [kode, nama_program, kategori, kapasitas_default, biaya_daftar, biaya_spp, deskripsi || null, status, id]
+      [kode, nama_program, kategori, jenjang, kapasitas_default, biaya_daftar, biaya_spp, deskripsi || null, status, id]
     );
     res.json({ success: true, message: 'Program berhasil diperbarui' });
   })
@@ -1970,15 +1976,23 @@ app.get(
       where.push('pb.metode = ?');
       params.push(req.query.metode);
     }
+    if (req.query.jenjang) {
+      where.push('p.jenjang = ?');
+      params.push(req.query.jenjang);
+    }
 
     const whereSql = where.join(' AND ');
     const [[countRow]] = await pool.query(
-      `SELECT COUNT(*) AS total FROM pembayaran pb JOIN siswa s ON s.id = pb.siswa_id WHERE ${whereSql}`,
+      `SELECT COUNT(*) AS total
+       FROM pembayaran pb
+       JOIN siswa s ON s.id = pb.siswa_id
+       LEFT JOIN program p ON p.id = s.program_id
+       WHERE ${whereSql}`,
       params
     );
 
     const [rows] = await pool.query(
-      `SELECT pb.*, s.nis, s.nama_siswa, s.nama_panggilan, s.nama_ortu, s.no_hp_ortu, p.nama_program
+      `SELECT pb.*, s.nis, s.nama_siswa, s.nama_panggilan, s.nama_ortu, s.no_hp_ortu, p.nama_program, p.jenjang
        FROM pembayaran pb
        JOIN siswa s ON s.id = pb.siswa_id
        LEFT JOIN program p ON p.id = s.program_id
@@ -2132,9 +2146,13 @@ app.get(
     const params = [];
 
     if (search) {
-      where.push('(nama_paket LIKE ? OR badge LIKE ? OR keterangan LIKE ?)');
+      where.push('(nama_paket LIKE ? OR badge LIKE ? OR jenjang LIKE ? OR keterangan LIKE ?)');
       const like = `%${search}%`;
-      params.push(like, like, like);
+      params.push(like, like, like, like);
+    }
+    if (req.query.jenjang) {
+      where.push('jenjang = ?');
+      params.push(req.query.jenjang);
     }
     if (req.query.status) {
       where.push('status = ?');
@@ -2158,6 +2176,7 @@ app.post(
   asyncHandler(async (req, res) => {
     const nama_paket = sanitizeStr(req.body.nama_paket, 100);
     const badge = sanitizeStr(req.body.badge, 60);
+    const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
     const durasi_bulan = Math.max(1, Number(req.body.durasi_bulan) || 1);
     const spp_normal_per_bulan = Number(req.body.spp_normal_per_bulan) || 150000;
     const diskon_spp_persen = Math.max(0, Number(req.body.diskon_spp_persen) || 0);
@@ -2174,11 +2193,12 @@ app.post(
 
     const [result] = await pool.query(
       `INSERT INTO paket_spp
-       (nama_paket, badge, durasi_bulan, spp_normal_per_bulan, diskon_spp_persen, harga_spp_paket, biaya_pendaftaran_default, total_paket_baru, maks_cicilan, rencana_cicilan_default, keterangan, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
+       (nama_paket, badge, jenjang, durasi_bulan, spp_normal_per_bulan, diskon_spp_persen, harga_spp_paket, biaya_pendaftaran_default, total_paket_baru, maks_cicilan, rencana_cicilan_default, keterangan, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
       [
         nama_paket,
         badge || null,
+        jenjang,
         durasi_bulan,
         spp_normal_per_bulan,
         diskon_spp_persen,
@@ -2202,6 +2222,7 @@ app.put(
     const id = Number(req.params.id);
     const nama_paket = sanitizeStr(req.body.nama_paket, 100);
     const badge = sanitizeStr(req.body.badge, 60);
+    const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
     const durasi_bulan = Math.max(1, Number(req.body.durasi_bulan) || 1);
     const spp_normal_per_bulan = Number(req.body.spp_normal_per_bulan) || 150000;
     const diskon_spp_persen = Math.max(0, Number(req.body.diskon_spp_persen) || 0);
@@ -2215,13 +2236,14 @@ app.put(
 
     await pool.query(
       `UPDATE paket_spp SET
-        nama_paket = ?, badge = ?, durasi_bulan = ?, spp_normal_per_bulan = ?, diskon_spp_persen = ?,
+        nama_paket = ?, badge = ?, jenjang = ?, durasi_bulan = ?, spp_normal_per_bulan = ?, diskon_spp_persen = ?,
         harga_spp_paket = ?, biaya_pendaftaran_default = ?, total_paket_baru = ?, maks_cicilan = ?,
         rencana_cicilan_default = ?, keterangan = ?, status = ?
        WHERE id = ?`,
       [
         nama_paket,
         badge || null,
+        jenjang,
         durasi_bulan,
         spp_normal_per_bulan,
         diskon_spp_persen,
@@ -2271,18 +2293,28 @@ app.get(
       where.push('lp.siswa_id = ?');
       params.push(Number(req.query.siswa_id));
     }
+    if (req.query.jenjang) {
+      where.push('(pk.jenjang = ? OR p.jenjang = ?)');
+      params.push(req.query.jenjang, req.query.jenjang);
+    }
 
     const whereSql = where.join(' AND ');
     const [[countRow]] = await pool.query(
-      `SELECT COUNT(*) AS total FROM langganan_paket_siswa lp JOIN siswa s ON s.id = lp.siswa_id WHERE ${whereSql}`,
+      `SELECT COUNT(*) AS total
+       FROM langganan_paket_siswa lp
+       JOIN siswa s ON s.id = lp.siswa_id
+       LEFT JOIN program p ON p.id = s.program_id
+       LEFT JOIN paket_spp pk ON pk.id = lp.paket_id
+       WHERE ${whereSql}`,
       params
     );
 
     const [rows] = await pool.query(
-      `SELECT lp.*, s.nis, s.nama_siswa, s.nama_ortu, s.no_hp_ortu, p.nama_program
+      `SELECT lp.*, s.nis, s.nama_siswa, s.nama_ortu, s.no_hp_ortu, p.nama_program, COALESCE(pk.jenjang, p.jenjang) AS jenjang
        FROM langganan_paket_siswa lp
        JOIN siswa s ON s.id = lp.siswa_id
        LEFT JOIN program p ON p.id = s.program_id
+       LEFT JOIN paket_spp pk ON pk.id = lp.paket_id
        WHERE ${whereSql}
        ORDER BY lp.id DESC
        LIMIT ? OFFSET ?`,
@@ -3651,6 +3683,764 @@ app.get(
       [...params, limit, offset]
     );
     sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+// =====================================================================
+// SOP DOKUMEN (GURU, ORANG TUA, KUMPULAN SOP ADMIN/OWNER)
+// =====================================================================
+app.get(
+  '/api/sop',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'urutan', 'judul'], 'urutan');
+    const where = ['1=1'];
+    const params = [];
+
+    if (req.user.role === 'guru') {
+      where.push("kategori = 'guru' AND status = 'aktif'");
+    } else if (req.user.role === 'ortu') {
+      where.push("kategori = 'ortu' AND status = 'aktif'");
+    } else {
+      if (req.query.kategori) {
+        where.push('kategori = ?');
+        params.push(req.query.kategori);
+      }
+      if (req.query.status) {
+        where.push('status = ?');
+        params.push(req.query.status);
+      }
+    }
+
+    if (search) {
+      where.push('(judul LIKE ? OR ringkasan LIKE ? OR isi_sop LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM sop_dokumen WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM sop_dokumen WHERE ${whereSql} ORDER BY kategori ASC, urutan ASC, id ASC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/sop',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  upload.single('lampiran'),
+  asyncHandler(async (req, res) => {
+    const judul = sanitizeStr(req.body.judul, 160);
+    const kategori = ['guru', 'ortu', 'umum'].includes(req.body.kategori) ? req.body.kategori : 'guru';
+    const ringkasan = sanitizeStr(req.body.ringkasan, 300);
+    const isi_sop = String(req.body.isi_sop || '').trim();
+    const urutan = Math.max(1, Number(req.body.urutan) || 1);
+    const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
+    const lampiran = req.file ? `/uploads/${req.file.filename}` : null;
+
+    if (!judul || !isi_sop) {
+      return res.status(400).json({ success: false, message: 'Judul dan isi SOP wajib diisi' });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO sop_dokumen (judul, kategori, ringkasan, isi_sop, lampiran, urutan, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [judul, kategori, ringkasan || null, isi_sop, lampiran, urutan, status, req.user.id]
+    );
+    await writeLog(req.user.id, req.user.nama, 'TAMBAH_SOP', `Menambah SOP (${kategori}): ${judul}`);
+    res.status(201).json({ success: true, message: 'SOP berhasil ditambahkan', data: { id: result.insertId } });
+  })
+);
+
+app.put(
+  '/api/sop/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  upload.single('lampiran'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existing] = await pool.query('SELECT * FROM sop_dokumen WHERE id = ?', [id]);
+    if (existing.length === 0) return res.status(404).json({ success: false, message: 'SOP tidak ditemukan' });
+
+    const judul = sanitizeStr(req.body.judul, 160);
+    const kategori = ['guru', 'ortu', 'umum'].includes(req.body.kategori) ? req.body.kategori : existing[0].kategori;
+    const ringkasan = sanitizeStr(req.body.ringkasan, 300);
+    const isi_sop = String(req.body.isi_sop || '').trim();
+    const urutan = Math.max(1, Number(req.body.urutan) || 1);
+    const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
+    const lampiran = req.file ? `/uploads/${req.file.filename}` : existing[0].lampiran;
+
+    if (!judul || !isi_sop) {
+      return res.status(400).json({ success: false, message: 'Judul dan isi SOP wajib diisi' });
+    }
+
+    await pool.query(
+      `UPDATE sop_dokumen SET judul = ?, kategori = ?, ringkasan = ?, isi_sop = ?, lampiran = ?, urutan = ?, status = ? WHERE id = ?`,
+      [judul, kategori, ringkasan || null, isi_sop, lampiran, urutan, status, id]
+    );
+    res.json({ success: true, message: 'SOP berhasil diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/sop/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    await pool.query('DELETE FROM sop_dokumen WHERE id = ?', [Number(req.params.id)]);
+    res.json({ success: true, message: 'SOP berhasil dihapus' });
+  })
+);
+
+// =====================================================================
+// PRESTASI SISWA (SEMUA ROLE AKSES, OWNER/ADMIN/GURU KELOLA)
+// =====================================================================
+app.get(
+  '/api/prestasi',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal', 'nama_siswa'], 'tanggal');
+    const where = ['1=1'];
+    const params = [];
+
+    if (search) {
+      where.push('(nama_siswa LIKE ? OR judul_prestasi LIKE ? OR program_jenjang LIKE ? OR tingkat LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like);
+    }
+    if (req.query.tingkat) {
+      where.push('tingkat = ?');
+      params.push(req.query.tingkat);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM prestasi_siswa WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM prestasi_siswa WHERE ${whereSql} ORDER BY tanggal DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/prestasi',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  upload.single('foto'),
+  asyncHandler(async (req, res) => {
+    const siswa_id = req.body.siswa_id ? Number(req.body.siswa_id) : null;
+    let nama_siswa = sanitizeStr(req.body.nama_siswa, 120);
+    if (siswa_id && !nama_siswa) {
+      const [sRows] = await pool.query('SELECT nama_siswa FROM siswa WHERE id = ?', [siswa_id]);
+      if (sRows[0]) nama_siswa = sRows[0].nama_siswa;
+    }
+    const program_jenjang = sanitizeStr(req.body.program_jenjang, 80) || 'Rumah Belajar AHE';
+    const judul_prestasi = sanitizeStr(req.body.judul_prestasi, 200);
+    const tingkat = sanitizeStr(req.body.tingkat, 80) || 'Sekolah';
+    const tanggal = req.body.tanggal || new Date().toISOString().slice(0, 10);
+    const keterangan = sanitizeStr(req.body.keterangan, 500);
+    const foto = req.file ? `/uploads/${req.file.filename}` : null;
+
+    if (!nama_siswa || !judul_prestasi) {
+      return res.status(400).json({ success: false, message: 'Nama siswa dan judul prestasi wajib diisi' });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO prestasi_siswa (siswa_id, nama_siswa, program_jenjang, judul_prestasi, tingkat, tanggal, keterangan, foto, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [siswa_id, nama_siswa, program_jenjang, judul_prestasi, tingkat, tanggal, keterangan || null, foto, req.user.id]
+    );
+    res.status(201).json({ success: true, message: 'Prestasi siswa berhasil ditambahkan', data: { id: result.insertId } });
+  })
+);
+
+app.put(
+  '/api/prestasi/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  upload.single('foto'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existing] = await pool.query('SELECT * FROM prestasi_siswa WHERE id = ?', [id]);
+    if (existing.length === 0) return res.status(404).json({ success: false, message: 'Data prestasi tidak ditemukan' });
+
+    const siswa_id = req.body.siswa_id ? Number(req.body.siswa_id) : null;
+    const nama_siswa = sanitizeStr(req.body.nama_siswa, 120) || existing[0].nama_siswa;
+    const program_jenjang = sanitizeStr(req.body.program_jenjang, 80) || existing[0].program_jenjang;
+    const judul_prestasi = sanitizeStr(req.body.judul_prestasi, 200) || existing[0].judul_prestasi;
+    const tingkat = sanitizeStr(req.body.tingkat, 80) || existing[0].tingkat;
+    const tanggal = req.body.tanggal || existing[0].tanggal;
+    const keterangan = sanitizeStr(req.body.keterangan, 500);
+    const foto = req.file ? `/uploads/${req.file.filename}` : existing[0].foto;
+
+    await pool.query(
+      `UPDATE prestasi_siswa SET siswa_id = ?, nama_siswa = ?, program_jenjang = ?, judul_prestasi = ?, tingkat = ?, tanggal = ?, keterangan = ?, foto = ? WHERE id = ?`,
+      [siswa_id, nama_siswa, program_jenjang, judul_prestasi, tingkat, tanggal, keterangan || null, foto, id]
+    );
+    res.json({ success: true, message: 'Prestasi siswa berhasil diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/prestasi/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    await pool.query('DELETE FROM prestasi_siswa WHERE id = ?', [Number(req.params.id)]);
+    res.json({ success: true, message: 'Prestasi siswa berhasil dihapus' });
+  })
+);
+
+// =====================================================================
+// TESTIMONI ORANG TUA (SEMUA ROLE AKSES)
+// =====================================================================
+app.get(
+  '/api/testimoni',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal', 'rating'], 'tanggal');
+    const where = ['1=1'];
+    const params = [];
+
+    if (req.user.role === 'ortu' || req.user.role === 'guru') {
+      where.push("(status_tampil = 'aktif' OR created_by = ?)");
+      params.push(req.user.id);
+    } else if (req.query.status_tampil) {
+      where.push('status_tampil = ?');
+      params.push(req.query.status_tampil);
+    }
+
+    if (search) {
+      where.push('(nama_ortu LIKE ? OR nama_siswa LIKE ? OR isi_testimoni LIKE ? OR program_jenjang LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like);
+    }
+    if (req.query.sumber) {
+      where.push('sumber = ?');
+      params.push(req.query.sumber);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM testimoni_ortu WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM testimoni_ortu WHERE ${whereSql} ORDER BY tanggal DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/testimoni',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const nama_ortu = sanitizeStr(req.body.nama_ortu, 120) || req.user.nama;
+    const nama_siswa = sanitizeStr(req.body.nama_siswa, 120);
+    const program_jenjang = sanitizeStr(req.body.program_jenjang, 80);
+    const sumber = req.body.sumber === 'Trial Class' ? 'Trial Class' : 'Reguler';
+    const rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+    const isi_testimoni = sanitizeStr(req.body.isi_testimoni, 800);
+    const tanggal = req.body.tanggal || new Date().toISOString().slice(0, 10);
+    const status_tampil = req.body.status_tampil === 'arsip' && ['owner', 'admin'].includes(req.user.role) ? 'arsip' : 'aktif';
+
+    if (!nama_siswa || !isi_testimoni) {
+      return res.status(400).json({ success: false, message: 'Nama siswa dan isi testimoni wajib diisi' });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO testimoni_ortu (nama_ortu, nama_siswa, program_jenjang, sumber, rating, isi_testimoni, tanggal, status_tampil, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [nama_ortu, nama_siswa, program_jenjang || null, sumber, rating, isi_testimoni, tanggal, status_tampil, req.user.id]
+    );
+    res.status(201).json({ success: true, message: 'Testimoni berhasil disimpan', data: { id: result.insertId } });
+  })
+);
+
+app.put(
+  '/api/testimoni/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const nama_ortu = sanitizeStr(req.body.nama_ortu, 120);
+    const nama_siswa = sanitizeStr(req.body.nama_siswa, 120);
+    const program_jenjang = sanitizeStr(req.body.program_jenjang, 80);
+    const sumber = req.body.sumber === 'Trial Class' ? 'Trial Class' : 'Reguler';
+    const rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+    const isi_testimoni = sanitizeStr(req.body.isi_testimoni, 800);
+    const tanggal = req.body.tanggal || new Date().toISOString().slice(0, 10);
+    const status_tampil = req.body.status_tampil === 'arsip' ? 'arsip' : 'aktif';
+
+    await pool.query(
+      `UPDATE testimoni_ortu SET nama_ortu = ?, nama_siswa = ?, program_jenjang = ?, sumber = ?, rating = ?, isi_testimoni = ?, tanggal = ?, status_tampil = ? WHERE id = ?`,
+      [nama_ortu, nama_siswa, program_jenjang || null, sumber, rating, isi_testimoni, tanggal, status_tampil, id]
+    );
+    res.json({ success: true, message: 'Testimoni berhasil diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/testimoni/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    await pool.query('DELETE FROM testimoni_ortu WHERE id = ?', [Number(req.params.id)]);
+    res.json({ success: true, message: 'Testimoni berhasil dihapus' });
+  })
+);
+
+// =====================================================================
+// CATATAN RAPAT BULANAN (OWNER, ADMIN, GURU)
+// =====================================================================
+app.get(
+  '/api/rapat',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal_rapat', 'tahun', 'bulan'], 'tanggal_rapat');
+    const where = ['1=1'];
+    const params = [];
+
+    if (search) {
+      where.push('(judul_rapat LIKE ? OR agenda LIKE ? OR hasil_keputusan LIKE ? OR pimpinan_rapat LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like);
+    }
+    if (req.query.bulan) {
+      where.push('bulan = ?');
+      params.push(Number(req.query.bulan));
+    }
+    if (req.query.tahun) {
+      where.push('tahun = ?');
+      params.push(Number(req.query.tahun));
+    }
+    if (req.query.status) {
+      where.push('status = ?');
+      params.push(req.query.status);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM catatan_rapat WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM catatan_rapat WHERE ${whereSql} ORDER BY tahun DESC, bulan DESC, tanggal_rapat DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/rapat',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const judul_rapat = sanitizeStr(req.body.judul_rapat, 160);
+    const tanggal_rapat = req.body.tanggal_rapat || new Date().toISOString().slice(0, 10);
+    const dt = new Date(`${tanggal_rapat}T00:00:00`);
+    const bulan = Number(req.body.bulan) || dt.getMonth() + 1;
+    const tahun = Number(req.body.tahun) || dt.getFullYear();
+    const pimpinan_rapat = sanitizeStr(req.body.pimpinan_rapat, 120) || req.user.nama;
+    const peserta = sanitizeStr(req.body.peserta, 400);
+    const agenda = String(req.body.agenda || '').trim();
+    const hasil_keputusan = String(req.body.hasil_keputusan || '').trim();
+    const tindak_lanjut = String(req.body.tindak_lanjut || '').trim();
+    const status = req.body.status === 'draft' ? 'draft' : 'final';
+
+    if (!judul_rapat || !agenda || !hasil_keputusan) {
+      return res.status(400).json({ success: false, message: 'Judul rapat, agenda, dan hasil keputusan wajib diisi' });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO catatan_rapat (judul_rapat, tanggal_rapat, bulan, tahun, pimpinan_rapat, peserta, agenda, hasil_keputusan, tindak_lanjut, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [judul_rapat, tanggal_rapat, bulan, tahun, pimpinan_rapat, peserta || null, agenda, hasil_keputusan, tindak_lanjut || null, status, req.user.id]
+    );
+    res.status(201).json({ success: true, message: 'Catatan rapat bulanan berhasil disimpan', data: { id: result.insertId } });
+  })
+);
+
+app.put(
+  '/api/rapat/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const judul_rapat = sanitizeStr(req.body.judul_rapat, 160);
+    const tanggal_rapat = req.body.tanggal_rapat || new Date().toISOString().slice(0, 10);
+    const dt = new Date(`${tanggal_rapat}T00:00:00`);
+    const bulan = Number(req.body.bulan) || dt.getMonth() + 1;
+    const tahun = Number(req.body.tahun) || dt.getFullYear();
+    const pimpinan_rapat = sanitizeStr(req.body.pimpinan_rapat, 120);
+    const peserta = sanitizeStr(req.body.peserta, 400);
+    const agenda = String(req.body.agenda || '').trim();
+    const hasil_keputusan = String(req.body.hasil_keputusan || '').trim();
+    const tindak_lanjut = String(req.body.tindak_lanjut || '').trim();
+    const status = req.body.status === 'draft' ? 'draft' : 'final';
+
+    await pool.query(
+      `UPDATE catatan_rapat SET judul_rapat = ?, tanggal_rapat = ?, bulan = ?, tahun = ?, pimpinan_rapat = ?, peserta = ?, agenda = ?, hasil_keputusan = ?, tindak_lanjut = ?, status = ? WHERE id = ?`,
+      [judul_rapat, tanggal_rapat, bulan, tahun, pimpinan_rapat, peserta || null, agenda, hasil_keputusan, tindak_lanjut || null, status, id]
+    );
+    res.json({ success: true, message: 'Catatan rapat diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/rapat/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    await pool.query('DELETE FROM catatan_rapat WHERE id = ?', [Number(req.params.id)]);
+    res.json({ success: true, message: 'Catatan rapat dihapus' });
+  })
+);
+
+// =====================================================================
+// MATERI AJAR & BANK SOAL (GURU BUAT -> ADMIN/OWNER REVIEW & CEK)
+// =====================================================================
+app.get(
+  '/api/materi-soal',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'created_at', 'judul', 'jenjang'], 'id');
+    const where = ['1=1'];
+    const params = [];
+
+    if (search) {
+      where.push('(judul LIKE ? OR mata_pelajaran LIKE ? OR pembuat_nama LIKE ? OR deskripsi LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like);
+    }
+    if (req.query.jenis) {
+      where.push('jenis = ?');
+      params.push(req.query.jenis);
+    }
+    if (req.query.jenjang) {
+      where.push('jenjang = ?');
+      params.push(req.query.jenjang);
+    }
+    if (req.query.status_review) {
+      where.push('status_review = ?');
+      params.push(req.query.status_review);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM materi_bank_soal WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM materi_bank_soal WHERE ${whereSql} ORDER BY FIELD(status_review, 'menunggu_review', 'revisi', 'disetujui'), created_at DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/materi-soal',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  upload.single('file'),
+  asyncHandler(async (req, res) => {
+    const judul = sanitizeStr(req.body.judul, 160);
+    const jenis = ['Materi Ajar', 'Bank Soal', 'Modul Latihan'].includes(req.body.jenis) ? req.body.jenis : 'Materi Ajar';
+    const jenjang = sanitizeStr(req.body.jenjang, 50) || 'SD';
+    const mata_pelajaran = sanitizeStr(req.body.mata_pelajaran, 100);
+    const tingkat_kesulitan = ['Dasar', 'Menengah', 'Lanjut'].includes(req.body.tingkat_kesulitan) ? req.body.tingkat_kesulitan : 'Dasar';
+    const deskripsi = sanitizeStr(req.body.deskripsi, 500);
+    const konten_ringkas = String(req.body.konten_ringkas || '').trim();
+    const file_url = req.file ? `/uploads/${req.file.filename}` : null;
+    const guru_id = req.user.guru_id || null;
+    const pembuat_nama = sanitizeStr(req.body.pembuat_nama, 120) || req.user.nama;
+    const isStaffReviewer = ['owner', 'admin'].includes(req.user.role);
+    const status_review = isStaffReviewer && req.body.status_review === 'disetujui' ? 'disetujui' : 'menunggu_review';
+    const direview_oleh = status_review === 'disetujui' ? req.user.nama : null;
+
+    if (!judul || !mata_pelajaran) {
+      return res.status(400).json({ success: false, message: 'Judul dan mata pelajaran wajib diisi' });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO materi_bank_soal
+       (judul, jenis, jenjang, mata_pelajaran, tingkat_kesulitan, deskripsi, konten_ringkas, file_url, guru_id, pembuat_nama, status_review, direview_oleh)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [judul, jenis, jenjang, mata_pelajaran, tingkat_kesulitan, deskripsi || null, konten_ringkas || null, file_url, guru_id, pembuat_nama, status_review, direview_oleh]
+    );
+    await writeLog(req.user.id, req.user.nama, 'TAMBAH_MATERI_SOAL', `Menambah ${jenis} (${jenjang}): ${judul}`);
+    res.status(201).json({ success: true, message: 'Materi / Bank Soal berhasil disimpan', data: { id: result.insertId } });
+  })
+);
+
+app.put(
+  '/api/materi-soal/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  upload.single('file'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existing] = await pool.query('SELECT * FROM materi_bank_soal WHERE id = ?', [id]);
+    if (existing.length === 0) return res.status(404).json({ success: false, message: 'Materi tidak ditemukan' });
+
+    const item = existing[0];
+    if (req.user.role === 'guru' && item.guru_id && req.user.guru_id && item.guru_id !== req.user.guru_id) {
+      return res.status(403).json({ success: false, message: 'Anda hanya dapat mengubah materi yang Anda buat' });
+    }
+
+    const judul = sanitizeStr(req.body.judul, 160) || item.judul;
+    const jenis = ['Materi Ajar', 'Bank Soal', 'Modul Latihan'].includes(req.body.jenis) ? req.body.jenis : item.jenis;
+    const jenjang = sanitizeStr(req.body.jenjang, 50) || item.jenjang;
+    const mata_pelajaran = sanitizeStr(req.body.mata_pelajaran, 100) || item.mata_pelajaran;
+    const tingkat_kesulitan = ['Dasar', 'Menengah', 'Lanjut'].includes(req.body.tingkat_kesulitan) ? req.body.tingkat_kesulitan : item.tingkat_kesulitan;
+    const deskripsi = sanitizeStr(req.body.deskripsi, 500);
+    const konten_ringkas = String(req.body.konten_ringkas || '').trim();
+    const file_url = req.file ? `/uploads/${req.file.filename}` : item.file_url;
+    const nextStatus = req.user.role === 'guru' ? 'menunggu_review' : item.status_review;
+
+    await pool.query(
+      `UPDATE materi_bank_soal
+       SET judul = ?, jenis = ?, jenjang = ?, mata_pelajaran = ?, tingkat_kesulitan = ?, deskripsi = ?, konten_ringkas = ?, file_url = ?, status_review = ?
+       WHERE id = ?`,
+      [judul, jenis, jenjang, mata_pelajaran, tingkat_kesulitan, deskripsi || null, konten_ringkas || null, file_url, nextStatus, id]
+    );
+    res.json({ success: true, message: 'Materi / Bank Soal berhasil diperbarui' });
+  })
+);
+
+app.put(
+  '/api/materi-soal/:id/review',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const status_review = ['disetujui', 'revisi', 'menunggu_review'].includes(req.body.status_review)
+      ? req.body.status_review
+      : 'disetujui';
+    const catatan_admin = sanitizeStr(req.body.catatan_admin, 500);
+
+    await pool.query(
+      `UPDATE materi_bank_soal SET status_review = ?, catatan_admin = ?, direview_oleh = ? WHERE id = ?`,
+      [status_review, catatan_admin || null, req.user.nama, id]
+    );
+    res.json({ success: true, message: 'Hasil pengecekan admin berhasil disimpan' });
+  })
+);
+
+app.delete(
+  '/api/materi-soal/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (req.user.role === 'guru') {
+      const [existing] = await pool.query('SELECT guru_id FROM materi_bank_soal WHERE id = ?', [id]);
+      if (existing[0] && existing[0].guru_id && req.user.guru_id && existing[0].guru_id !== req.user.guru_id) {
+        return res.status(403).json({ success: false, message: 'Hanya pembuat atau admin yang dapat menghapus materi ini' });
+      }
+    }
+    await pool.query('DELETE FROM materi_bank_soal WHERE id = ?', [id]);
+    res.json({ success: true, message: 'Materi / Bank Soal berhasil dihapus' });
+  })
+);
+
+// =====================================================================
+// PROGRAM TRIAL CLASS (SEMESTER 1 & 2 LIBUR SEKOLAH + GRAFIK TAHUNAN)
+// =====================================================================
+app.get(
+  '/api/trial-class/stats',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (_req, res) => {
+    const [yearlyRows] = await pool.query(
+      `SELECT
+         tahun,
+         COUNT(*) AS total_peserta,
+         SUM(CASE WHEN semester = 1 THEN 1 ELSE 0 END) AS semester_1,
+         SUM(CASE WHEN semester = 2 THEN 1 ELSE 0 END) AS semester_2,
+         SUM(CASE WHEN status_kehadiran = 'lanjut_daftar' THEN 1 ELSE 0 END) AS lanjut_daftar,
+         SUM(CASE WHEN status_kehadiran IN ('hadir', 'lanjut_daftar') THEN 1 ELSE 0 END) AS total_hadir
+       FROM trial_class
+       GROUP BY tahun
+       ORDER BY tahun ASC`
+    );
+
+    const [[summary]] = await pool.query(
+      `SELECT
+         COUNT(*) AS total_all,
+         SUM(CASE WHEN semester = 1 THEN 1 ELSE 0 END) AS total_sem1,
+         SUM(CASE WHEN semester = 2 THEN 1 ELSE 0 END) AS total_sem2,
+         SUM(CASE WHEN status_kehadiran = 'lanjut_daftar' THEN 1 ELSE 0 END) AS total_konversi
+       FROM trial_class`
+    );
+
+    res.json({
+      success: true,
+      data: {
+        yearly: yearlyRows.map((r) => ({
+          tahun: Number(r.tahun),
+          total_peserta: Number(r.total_peserta),
+          semester_1: Number(r.semester_1),
+          semester_2: Number(r.semester_2),
+          lanjut_daftar: Number(r.lanjut_daftar),
+          total_hadir: Number(r.total_hadir),
+        })),
+        summary: {
+          total_all: Number(summary?.total_all || 0),
+          total_sem1: Number(summary?.total_sem1 || 0),
+          total_sem2: Number(summary?.total_sem2 || 0),
+          total_konversi: Number(summary?.total_konversi || 0),
+        },
+      },
+    });
+  })
+);
+
+app.get(
+  '/api/trial-class',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal_pelaksanaan', 'tahun', 'nama_siswa'], 'tanggal_pelaksanaan');
+    const where = ['1=1'];
+    const params = [];
+
+    if (search) {
+      where.push('(nama_siswa LIKE ? OR sekolah LIKE ? OR nama_ortu LIKE ? OR no_hp_ortu LIKE ? OR program_minat LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like, like);
+    }
+    if (req.query.semester) {
+      where.push('semester = ?');
+      params.push(Number(req.query.semester));
+    }
+    if (req.query.tahun) {
+      where.push('tahun = ?');
+      params.push(Number(req.query.tahun));
+    }
+    if (req.query.status_kehadiran) {
+      where.push('status_kehadiran = ?');
+      params.push(req.query.status_kehadiran);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM trial_class WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM trial_class WHERE ${whereSql} ORDER BY tanggal_pelaksanaan DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/trial-class',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const nama_siswa = sanitizeStr(req.body.nama_siswa, 120);
+    const kelas_saat_ini = sanitizeStr(req.body.kelas_saat_ini, 50);
+    const sekolah = sanitizeStr(req.body.sekolah, 120);
+    const nama_ortu = sanitizeStr(req.body.nama_ortu, 120);
+    const no_hp_ortu = sanitizeStr(req.body.no_hp_ortu, 25);
+    const program_minat = sanitizeStr(req.body.program_minat, 100) || 'Baca Tulis AHE';
+    const semester = Number(req.body.semester) === 2 ? 2 : 1;
+    const tanggal_pelaksanaan = req.body.tanggal_pelaksanaan || new Date().toISOString().slice(0, 10);
+    const tahun = Number(req.body.tahun) || new Date(`${tanggal_pelaksanaan}T00:00:00`).getFullYear();
+    const jam_pelaksanaan = sanitizeStr(req.body.jam_pelaksanaan, 50) || '09:00 - 10:30';
+    const status_kehadiran = ['terdaftar', 'hadir', 'tidak_hadir', 'lanjut_daftar'].includes(req.body.status_kehadiran)
+      ? req.body.status_kehadiran
+      : 'terdaftar';
+    const catatan_testimoni_ortu = sanitizeStr(req.body.catatan_testimoni_ortu, 800);
+    const rating_ortu = req.body.rating_ortu ? Math.min(5, Math.max(1, Number(req.body.rating_ortu))) : null;
+
+    if (!nama_siswa || !kelas_saat_ini || !sekolah || !no_hp_ortu) {
+      return res.status(400).json({ success: false, message: 'Nama siswa, kelas, sekolah, dan No HP wajib diisi' });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO trial_class
+       (nama_siswa, kelas_saat_ini, sekolah, nama_ortu, no_hp_ortu, program_minat, semester, tahun, tanggal_pelaksanaan, jam_pelaksanaan, status_kehadiran, catatan_testimoni_ortu, rating_ortu, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        nama_siswa,
+        kelas_saat_ini,
+        sekolah,
+        nama_ortu || null,
+        no_hp_ortu,
+        program_minat,
+        semester,
+        tahun,
+        tanggal_pelaksanaan,
+        jam_pelaksanaan,
+        status_kehadiran,
+        catatan_testimoni_ortu || null,
+        rating_ortu,
+        req.user.id,
+      ]
+    );
+    res.status(201).json({ success: true, message: 'Peserta Trial Class berhasil ditambahkan', data: { id: result.insertId } });
+  })
+);
+
+app.put(
+  '/api/trial-class/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const nama_siswa = sanitizeStr(req.body.nama_siswa, 120);
+    const kelas_saat_ini = sanitizeStr(req.body.kelas_saat_ini, 50);
+    const sekolah = sanitizeStr(req.body.sekolah, 120);
+    const nama_ortu = sanitizeStr(req.body.nama_ortu, 120);
+    const no_hp_ortu = sanitizeStr(req.body.no_hp_ortu, 25);
+    const program_minat = sanitizeStr(req.body.program_minat, 100) || 'Baca Tulis AHE';
+    const semester = Number(req.body.semester) === 2 ? 2 : 1;
+    const tanggal_pelaksanaan = req.body.tanggal_pelaksanaan || new Date().toISOString().slice(0, 10);
+    const tahun = Number(req.body.tahun) || new Date(`${tanggal_pelaksanaan}T00:00:00`).getFullYear();
+    const jam_pelaksanaan = sanitizeStr(req.body.jam_pelaksanaan, 50) || '09:00 - 10:30';
+    const status_kehadiran = ['terdaftar', 'hadir', 'tidak_hadir', 'lanjut_daftar'].includes(req.body.status_kehadiran)
+      ? req.body.status_kehadiran
+      : 'terdaftar';
+    const catatan_testimoni_ortu = sanitizeStr(req.body.catatan_testimoni_ortu, 800);
+    const rating_ortu = req.body.rating_ortu ? Math.min(5, Math.max(1, Number(req.body.rating_ortu))) : null;
+
+    await pool.query(
+      `UPDATE trial_class SET
+        nama_siswa = ?, kelas_saat_ini = ?, sekolah = ?, nama_ortu = ?, no_hp_ortu = ?, program_minat = ?,
+        semester = ?, tahun = ?, tanggal_pelaksanaan = ?, jam_pelaksanaan = ?, status_kehadiran = ?,
+        catatan_testimoni_ortu = ?, rating_ortu = ?
+       WHERE id = ?`,
+      [
+        nama_siswa,
+        kelas_saat_ini,
+        sekolah,
+        nama_ortu || null,
+        no_hp_ortu,
+        program_minat,
+        semester,
+        tahun,
+        tanggal_pelaksanaan,
+        jam_pelaksanaan,
+        status_kehadiran,
+        catatan_testimoni_ortu || null,
+        rating_ortu,
+        id,
+      ]
+    );
+    res.json({ success: true, message: 'Data Trial Class diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/trial-class/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    await pool.query('DELETE FROM trial_class WHERE id = ?', [Number(req.params.id)]);
+    res.json({ success: true, message: 'Data Trial Class dihapus' });
   })
 );
 

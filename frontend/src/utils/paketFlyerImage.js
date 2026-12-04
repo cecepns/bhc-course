@@ -330,7 +330,8 @@ export async function generateSinglePaketFlyerBlob(paket, settings = {}) {
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('PROGRAM BELAJAR TK - SD  •  JADWAL SEMINGGU 3X', width / 2, 187);
+  const jenjangLabel = String(paket.jenjang || 'TK - SD').toUpperCase();
+  ctx.fillText(`PROGRAM ${jenjangLabel}  •  ${paket.badge || 'PAKET BELAJAR'}`, width / 2, 187);
 
   // Main Paket Card
   drawPaketBox(ctx, paket, 72, 232, width - 144, 780, false);

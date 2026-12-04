@@ -11,7 +11,7 @@ import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
 import { AppDatePicker } from '@/components/AppDatePicker';
-import { BULAN_ALL_OPTIONS, BULAN_OPTIONS } from '@/utils/options';
+import { BULAN_ALL_OPTIONS, BULAN_OPTIONS, JENJANG_FILTER_OPTIONS } from '@/utils/options';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost } from '@/utils/request';
@@ -26,6 +26,7 @@ export function PembayaranPage() {
   const debouncedSearch = useDebounce(search, 350);
   const [bulan, setBulan] = useState('');
   const [tahun, setTahun] = useState(now.getFullYear());
+  const [jenjang, setJenjang] = useState('');
 
   const [siswaList, setSiswaList] = useState([]);
   const [settings, setSettings] = useState({});
@@ -67,6 +68,7 @@ export function PembayaranPage() {
           search: debouncedSearch,
           bulan,
           tahun,
+          jenjang,
         });
         setRows(res.data || []);
         setPagination(res.pagination);
@@ -76,7 +78,7 @@ export function PembayaranPage() {
         setLoading(false);
       }
     },
-    [debouncedSearch, bulan, tahun, pagination.limit]
+    [debouncedSearch, bulan, tahun, jenjang, pagination.limit]
   );
 
   useEffect(() => {
@@ -85,7 +87,7 @@ export function PembayaranPage() {
 
   useEffect(() => {
     fetchList(1, pagination.limit);
-  }, [debouncedSearch, bulan, tahun]);
+  }, [debouncedSearch, bulan, tahun, jenjang]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -119,7 +121,10 @@ export function PembayaranPage() {
       render: (r) => (
         <div>
           <p className="font-semibold text-slate-900">{r.nama_siswa}</p>
-          <p className="text-xs text-slate-500">{r.nama_program}</p>
+          <p className="text-xs text-slate-500">
+            {r.nama_program}
+            {r.jenjang ? ` • ${r.jenjang}` : ''}
+          </p>
         </div>
       ),
     },
@@ -207,6 +212,9 @@ export function PembayaranPage() {
           <>
             <div className="w-40">
               <AppSelect options={BULAN_ALL_OPTIONS} value={bulan} onChange={(val) => setBulan(val)} />
+            </div>
+            <div className="w-48">
+              <AppSelect options={JENJANG_FILTER_OPTIONS} value={jenjang} onChange={(val) => setJenjang(val)} />
             </div>
             <input type="number" value={tahun} onChange={(e) => setTahun(Number(e.target.value))} className="w-24 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
           </>

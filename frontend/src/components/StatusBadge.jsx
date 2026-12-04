@@ -26,6 +26,17 @@ const BADGE_STYLES = {
   alfa: 'bg-rose-50 text-rose-700 border-rose-200',
   piutang: 'bg-rose-50 text-rose-700 border-rose-200',
   keluar: 'bg-rose-50 text-rose-700 border-rose-200',
+  menunggu_review: 'bg-amber-50 text-amber-700 border-amber-200',
+  revisi: 'bg-rose-50 text-rose-700 border-rose-200',
+  draft: 'bg-amber-50 text-amber-700 border-amber-200',
+  final: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  terdaftar: 'bg-sky-50 text-sky-700 border-sky-200',
+  tidak_hadir: 'bg-slate-100 text-slate-600 border-slate-200',
+  lanjut_daftar: 'bg-fuchsia-50 text-[#7C1248] border-fuchsia-200',
+  guru: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  ortu: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  umum: 'bg-amber-50 text-amber-700 border-amber-200',
+  arsip: 'bg-slate-100 text-slate-600 border-slate-200',
 };
 
 const LABELS = {
@@ -39,6 +50,14 @@ const LABELS = {
   aktif_cicilan: 'Cicilan Berjalan',
   cicilan: 'Cicilan Paket',
   paket_spp: 'Paket SPP',
+  menunggu_review: 'Menunggu Cek Admin',
+  revisi: 'Perlu Revisi',
+  lanjut_daftar: 'Lanjut Daftar',
+  tidak_hadir: 'Tidak Hadir',
+  terdaftar: 'Terdaftar',
+  guru: 'SOP Guru',
+  ortu: 'SOP Orang Tua',
+  umum: 'SOP Umum',
 };
 
 export function StatusBadge({ status, label }) {

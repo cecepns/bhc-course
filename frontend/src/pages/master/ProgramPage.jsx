@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect } from '@/components/AppSelect';
+import { JENJANG_FILTER_OPTIONS, JENJANG_OPTIONS } from '@/utils/options';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
@@ -18,6 +19,7 @@ const INITIAL_FORM = {
   kode: '',
   nama_program: '',
   kategori: 'baca',
+  jenjang: 'TK-SD',
   kapasitas_default: 5,
   biaya_daftar: 150000,
   biaya_spp: 225000,
@@ -32,6 +34,7 @@ export function ProgramPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
+  const [jenjangFilter, setJenjangFilter] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -43,7 +46,12 @@ export function ProgramPage() {
       setLoading(true);
       setError('');
       try {
-        const res = await requestGet(API_ENDPOINTS.PROGRAM.LIST, { page, limit, search: debouncedSearch });
+        const res = await requestGet(API_ENDPOINTS.PROGRAM.LIST, {
+          page,
+          limit,
+          search: debouncedSearch,
+          jenjang: jenjangFilter,
+        });
         setRows(res.data || []);
         setPagination(res.pagination);
       } catch (err) {
@@ -52,12 +60,12 @@ export function ProgramPage() {
         setLoading(false);
       }
     },
-    [debouncedSearch, pagination.limit]
+    [debouncedSearch, jenjangFilter, pagination.limit]
   );
 
   useEffect(() => {
     fetchList(1, pagination.limit);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, jenjangFilter]);
 
   const openCreate = () => {
     setEditing(null);
@@ -71,6 +79,7 @@ export function ProgramPage() {
       kode: row.kode,
       nama_program: row.nama_program,
       kategori: row.kategori,
+      jenjang: row.jenjang || 'TK-SD',
       kapasitas_default: row.kapasitas_default,
       biaya_daftar: row.biaya_daftar,
       biaya_spp: row.biaya_spp,
@@ -128,6 +137,15 @@ export function ProgramPage() {
       ),
     },
     { key: 'kategori', label: 'Kategori', render: (r) => <StatusBadge status={r.kategori} /> },
+    {
+      key: 'jenjang',
+      label: 'Jenjang / Mapel',
+      render: (r) => (
+        <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+          {r.jenjang || 'TK-SD'}
+        </span>
+      ),
+    },
     {
       key: 'kapasitas_default',
       label: 'Maks Siswa/Kelas',
@@ -187,6 +205,11 @@ export function ProgramPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Cari kode atau nama program..."
+        filters={
+          <div className="w-48">
+            <AppSelect options={JENJANG_FILTER_OPTIONS} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
+          </div>
+        }
         pagination={pagination}
         onPageChange={(p) => fetchList(p, pagination.limit)}
         onLimitChange={(l) => fetchList(1, l)}
@@ -221,15 +244,22 @@ export function ProgramPage() {
               />
             </FormField>
           </div>
-          <FormField label="Nama Program" required>
-            <input
-              type="text"
-              className={inputClass}
-              value={form.nama_program}
-              onChange={(e) => setForm((f) => ({ ...f, nama_program: e.target.value }))}
-              required
-            />
-          </FormField>
+            <FormField label="Nama Program" required>
+              <input
+                type="text"
+                className={inputClass}
+                value={form.nama_program}
+                onChange={(e) => setForm((f) => ({ ...f, nama_program: e.target.value }))}
+                required
+              />
+            </FormField>
+            <FormField label="Jenjang / Mata Pelajaran" required>
+              <AppSelect
+                options={JENJANG_OPTIONS}
+                value={form.jenjang}
+                onChange={(val) => setForm((f) => ({ ...f, jenjang: val }))}
+              />
+            </FormField>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <FormField label="Kapasitas Default">
               <input

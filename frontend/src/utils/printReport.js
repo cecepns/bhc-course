@@ -635,3 +635,56 @@ export function printCashflowHarianReport({ summary, rekap_harian = [] }, settin
 
   openPrintIframe(`Cashflow_Harian_${bulanNama}_${tahun}`, html);
 }
+
+export function printNotulensiRapat(rapat, settings = {}) {
+  if (!rapat) return;
+  const bulanNama = NAMA_BULAN[Number(rapat.bulan || 1) - 1] || '';
+
+  const html = `
+    <div class="page">
+      ${getKopSuratHtml(settings)}
+
+      <div class="doc-header">
+        <div class="doc-title">NOTULENSI RAPAT BULANAN</div>
+        <div class="doc-sub">${escapeHtml(rapat.judul_rapat)} • ${bulanNama} ${rapat.tahun}</div>
+      </div>
+
+      <table style="margin-bottom:14px;">
+        <tbody>
+          <tr><td style="width:160px;font-weight:700;background:#f8fafc;">Tanggal Rapat</td><td>${escapeHtml(formatTanggal(rapat.tanggal_rapat))}</td></tr>
+          <tr><td style="font-weight:700;background:#f8fafc;">Pimpinan Rapat</td><td>${escapeHtml(rapat.pimpinan_rapat)}</td></tr>
+          <tr><td style="font-weight:700;background:#f8fafc;">Peserta Rapat</td><td>${escapeHtml(rapat.peserta || '-')}</td></tr>
+          <tr><td style="font-weight:700;background:#f8fafc;">Status Dokumen</td><td>${escapeHtml(String(rapat.status || 'final').toUpperCase())}</td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="section-title">1. Agenda Rapat</h3>
+      <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px;white-space:pre-line;">${escapeHtml(rapat.agenda)}</div>
+
+      <h3 class="section-title">2. Hasil Keputusan &amp; Pembahasan</h3>
+      <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px;white-space:pre-line;">${escapeHtml(rapat.hasil_keputusan)}</div>
+
+      ${
+        rapat.tindak_lanjut
+          ? `<h3 class="section-title">3. Rencana Tindak Lanjut (Action Plan)</h3>
+             <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px;white-space:pre-line;">${escapeHtml(rapat.tindak_lanjut)}</div>`
+          : ''
+      }
+
+      <div class="signatures">
+        <div class="sig-box">
+          <div>Notulis / Admin,</div>
+          <div class="sig-space"></div>
+          <div class="sig-name">Admin Rumah Belajar</div>
+        </div>
+        <div class="sig-box">
+          <div>Pimpinan Rapat,</div>
+          <div class="sig-space"></div>
+          <div class="sig-name">${escapeHtml(rapat.pimpinan_rapat)}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  openPrintIframe(`Notulensi_Rapat_${bulanNama}_${rapat.tahun}`, html);
+}

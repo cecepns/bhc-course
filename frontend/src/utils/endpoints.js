@@ -99,6 +99,32 @@ export const API_ENDPOINTS = {
     PERKEMBANGAN: '/ortu/perkembangan',
   },
   PENGATURAN: '/pengaturan',
+  SOP: {
+    LIST: '/sop',
+    DETAIL: (id) => `/sop/${id}`,
+  },
+  PRESTASI: {
+    LIST: '/prestasi',
+    DETAIL: (id) => `/prestasi/${id}`,
+  },
+  TESTIMONI: {
+    LIST: '/testimoni',
+    DETAIL: (id) => `/testimoni/${id}`,
+  },
+  RAPAT: {
+    LIST: '/rapat',
+    DETAIL: (id) => `/rapat/${id}`,
+  },
+  MATERI_SOAL: {
+    LIST: '/materi-soal',
+    DETAIL: (id) => `/materi-soal/${id}`,
+    REVIEW: (id) => `/materi-soal/${id}/review`,
+  },
+  TRIAL_CLASS: {
+    LIST: '/trial-class',
+    DETAIL: (id) => `/trial-class/${id}`,
+    STATS: '/trial-class/stats',
+  },
   USERS: {
     LIST: '/users',
     DETAIL: (id) => `/users/${id}`,

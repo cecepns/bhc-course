@@ -75,6 +75,13 @@ export function buildWhatsAppUrl(phone, message) {
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(message || '')}`;
 }
 
+export function getAssetUrl(path) {
+  if (!path) return '';
+  if (String(path).startsWith('http')) return path;
+  const base = import.meta.env.VITE_ASSET_URL || 'https://api.kingcreativestudio.my.id/bimbel-ahe';
+  return `${base}${path}`;
+}
+
 export function haversineDistance(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const R = 6371000;
