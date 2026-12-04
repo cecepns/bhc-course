@@ -26,6 +26,10 @@ export const API_ENDPOINTS = {
     LIST: '/jadwal',
     DETAIL: (id) => `/jadwal/${id}`,
   },
+  JADWAL_PENGGANTI: {
+    LIST: '/jadwal-pengganti',
+    DETAIL: (id) => `/jadwal-pengganti/${id}`,
+  },
   ABSENSI_GURU: {
     LIST: '/absensi-guru',
     HARI_INI: '/absensi-guru/hari-ini',
@@ -44,6 +48,10 @@ export const API_ENDPOINTS = {
   MONITOR_HARIAN: {
     LIST: '/monitor-harian',
     DETAIL: (id) => `/monitor-harian/${id}`,
+  },
+  ABSENSI_SISWA: {
+    LIST: '/absensi-siswa',
+    DETAIL: (id) => `/absensi-siswa/${id}`,
   },
   PERKEMBANGAN: {
     LIST: '/perkembangan',

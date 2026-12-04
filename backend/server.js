@@ -1182,6 +1182,214 @@ app.delete(
 );
 
 // =====================================================================
+// JADWAL PENGGANTI SISWA (GURU TENTUKAN -> TERLIHAT DI DASHBOARD ORTU)
+// =====================================================================
+const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function getHariIndonesia(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  return HARI_ID[d.getDay()];
+}
+
+app.get(
+  '/api/jadwal-pengganti',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(
+      req.query,
+      ['id', 'tanggal_pengganti', 'tanggal_asal', 'status_kehadiran'],
+      'tanggal_pengganti'
+    );
+    const where = ['1=1'];
+    const params = [];
+
+    if (req.user.role === 'ortu') {
+      const children = await getOrtuChildren(req.user.id);
+      if (children.length === 0) return sendPaginated(res, [], 0, page, limit);
+      where.push('jp.siswa_id IN (?)');
+      params.push(children.map((c) => c.id));
+    } else if (req.user.role === 'guru' && req.user.guru_id) {
+      where.push('(jp.guru_id = ? OR k.guru_id = ?)');
+      params.push(req.user.guru_id, req.user.guru_id);
+    }
+
+    if (req.query.siswa_id) {
+      where.push('jp.siswa_id = ?');
+      params.push(Number(req.query.siswa_id));
+    }
+    if (req.query.status_kehadiran) {
+      where.push('jp.status_kehadiran = ?');
+      params.push(req.query.status_kehadiran);
+    }
+    if (req.query.bulan) {
+      where.push('MONTH(jp.tanggal_pengganti) = ?');
+      params.push(Number(req.query.bulan));
+    }
+    if (req.query.tahun) {
+      where.push('YEAR(jp.tanggal_pengganti) = ?');
+      params.push(Number(req.query.tahun));
+    }
+    if (search) {
+      where.push('(s.nama_siswa LIKE ? OR s.nis LIKE ? OR jp.alasan_tidak_masuk LIKE ? OR k.nama_kelas LIKE ? OR g.nama LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like, like);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM jadwal_pengganti jp
+       JOIN siswa s ON s.id = jp.siswa_id
+       LEFT JOIN kelas k ON k.id = jp.kelas_id
+       LEFT JOIN karyawan_guru g ON g.id = jp.guru_id
+       WHERE ${whereSql}`,
+      params
+    );
+
+    const [rows] = await pool.query(
+      `SELECT jp.*, s.nis, s.nama_siswa, s.nama_ortu, s.no_hp_ortu,
+              k.nama_kelas, k.hari AS jadwal_rutin, g.nama AS nama_guru
+       FROM jadwal_pengganti jp
+       JOIN siswa s ON s.id = jp.siswa_id
+       LEFT JOIN kelas k ON k.id = jp.kelas_id
+       LEFT JOIN karyawan_guru g ON g.id = jp.guru_id
+       WHERE ${whereSql}
+       ORDER BY FIELD(jp.status_kehadiran, 'terjadwal', 'hadir', 'tidak_hadir', 'batal'), jp.tanggal_pengganti DESC, jp.id DESC
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/jadwal-pengganti',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const siswa_id = Number(req.body.siswa_id);
+    const tanggal_asal = req.body.tanggal_asal;
+    const tanggal_pengganti = req.body.tanggal_pengganti;
+    const jam_mulai = normalizeSqlTime(req.body.jam_mulai);
+    const jam_selesai = normalizeSqlTime(req.body.jam_selesai);
+    const alasan_tidak_masuk = sanitizeStr(req.body.alasan_tidak_masuk, 255);
+    const ruangan = sanitizeStr(req.body.ruangan, 50);
+    const catatan = sanitizeStr(req.body.catatan, 500);
+    const status_kehadiran = ['terjadwal', 'hadir', 'tidak_hadir', 'batal'].includes(req.body.status_kehadiran)
+      ? req.body.status_kehadiran
+      : 'terjadwal';
+
+    if (!siswa_id || !tanggal_asal || !tanggal_pengganti || !jam_mulai || !jam_selesai) {
+      return res.status(400).json({
+        success: false,
+        message: 'Siswa, tanggal berhalangan, tanggal pengganti, dan jam pengganti wajib diisi',
+      });
+    }
+
+    const [sRows] = await pool.query('SELECT kelas_id FROM siswa WHERE id = ?', [siswa_id]);
+    const kelas_id = Number(req.body.kelas_id) || sRows[0]?.kelas_id || null;
+    let defaultGuruId = req.user.role === 'guru' && req.user.guru_id ? req.user.guru_id : null;
+    let defaultRuangan = ruangan;
+
+    if (kelas_id) {
+      const [kRows] = await pool.query('SELECT guru_id, ruangan FROM kelas WHERE id = ?', [kelas_id]);
+      if (!defaultGuruId && kRows[0]?.guru_id) defaultGuruId = kRows[0].guru_id;
+      if (!defaultRuangan && kRows[0]?.ruangan) defaultRuangan = kRows[0].ruangan;
+    }
+
+    const guru_id = Number(req.body.guru_id) || defaultGuruId || null;
+    const hari_asal = sanitizeStr(req.body.hari_asal, 30) || getHariIndonesia(tanggal_asal);
+    const hari_pengganti = sanitizeStr(req.body.hari_pengganti, 30) || getHariIndonesia(tanggal_pengganti);
+
+    const [result] = await pool.query(
+      `INSERT INTO jadwal_pengganti
+       (siswa_id, kelas_id, guru_id, tanggal_asal, hari_asal, alasan_tidak_masuk, tanggal_pengganti, hari_pengganti, jam_mulai, jam_selesai, ruangan, status_kehadiran, catatan, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        siswa_id,
+        kelas_id,
+        guru_id,
+        tanggal_asal,
+        hari_asal,
+        alasan_tidak_masuk || null,
+        tanggal_pengganti,
+        hari_pengganti,
+        jam_mulai,
+        jam_selesai,
+        defaultRuangan || null,
+        status_kehadiran,
+        catatan || null,
+        req.user.id,
+      ]
+    );
+    await writeLog(req.user.id, req.user.nama, 'JADWAL_PENGGANTI', `Menetapkan jadwal pengganti siswa #${siswa_id} ke ${tanggal_pengganti}`);
+    res.status(201).json({ success: true, message: 'Jadwal pengganti berhasil ditetapkan', data: { id: result.insertId } });
+  })
+);
+
+app.put(
+  '/api/jadwal-pengganti/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existing] = await pool.query('SELECT * FROM jadwal_pengganti WHERE id = ?', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ success: false, message: 'Jadwal pengganti tidak ditemukan' });
+    }
+    const cur = existing[0];
+
+    const tanggal_asal = req.body.tanggal_asal || String(cur.tanggal_asal).slice(0, 10);
+    const tanggal_pengganti = req.body.tanggal_pengganti || String(cur.tanggal_pengganti).slice(0, 10);
+    const hari_asal = sanitizeStr(req.body.hari_asal, 30) || getHariIndonesia(tanggal_asal);
+    const hari_pengganti = sanitizeStr(req.body.hari_pengganti, 30) || getHariIndonesia(tanggal_pengganti);
+    const alasan_tidak_masuk =
+      req.body.alasan_tidak_masuk !== undefined ? sanitizeStr(req.body.alasan_tidak_masuk, 255) : cur.alasan_tidak_masuk;
+    const jam_mulai = req.body.jam_mulai ? normalizeSqlTime(req.body.jam_mulai) : cur.jam_mulai;
+    const jam_selesai = req.body.jam_selesai ? normalizeSqlTime(req.body.jam_selesai) : cur.jam_selesai;
+    const ruangan = req.body.ruangan !== undefined ? sanitizeStr(req.body.ruangan, 50) : cur.ruangan;
+    const status_kehadiran = ['terjadwal', 'hadir', 'tidak_hadir', 'batal'].includes(req.body.status_kehadiran)
+      ? req.body.status_kehadiran
+      : cur.status_kehadiran;
+    const catatan = req.body.catatan !== undefined ? sanitizeStr(req.body.catatan, 500) : cur.catatan;
+
+    await pool.query(
+      `UPDATE jadwal_pengganti SET
+        tanggal_asal = ?, hari_asal = ?, alasan_tidak_masuk = ?,
+        tanggal_pengganti = ?, hari_pengganti = ?, jam_mulai = ?, jam_selesai = ?,
+        ruangan = ?, status_kehadiran = ?, catatan = ?
+       WHERE id = ?`,
+      [
+        tanggal_asal,
+        hari_asal,
+        alasan_tidak_masuk || null,
+        tanggal_pengganti,
+        hari_pengganti,
+        jam_mulai,
+        jam_selesai,
+        ruangan || null,
+        status_kehadiran,
+        catatan || null,
+        id,
+      ]
+    );
+    res.json({ success: true, message: 'Jadwal pengganti diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/jadwal-pengganti/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    await pool.query('DELETE FROM jadwal_pengganti WHERE id = ?', [Number(req.params.id)]);
+    res.json({ success: true, message: 'Jadwal pengganti dihapus' });
+  })
+);
+
+// =====================================================================
 // ABSENSI & KEDISIPLINAN GURU (GPS RADIUS REAL-TIME)
 // =====================================================================
 app.get(
@@ -1620,6 +1828,65 @@ app.get(
   })
 );
 
+function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return null;
+  const match = String(timeStr).trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+  const hh = Number(match[1]);
+  const mm = Number(match[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function normalizeSqlTime(timeStr) {
+  if (!timeStr) return null;
+  const match = String(timeStr).trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+  const hh = String(Number(match[1])).padStart(2, '0');
+  const mm = String(Number(match[2])).padStart(2, '0');
+  const ss = String(Number(match[3] || 0)).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function calcDurasiTargetFromKelas(jamMulai, jamSelesai) {
+  const m1 = parseTimeToMinutes(jamMulai);
+  const m2 = parseTimeToMinutes(jamSelesai);
+  if (m1 !== null && m2 !== null && m2 > m1) return m2 - m1;
+  return 60;
+}
+
+function computeAbsensiDurasi(jamDatangRaw, jamPulangRaw, targetMenitRaw = 60) {
+  const jam_datang = normalizeSqlTime(jamDatangRaw);
+  const jam_pulang = normalizeSqlTime(jamPulangRaw);
+  const durasi_target_menit = Math.max(15, Number(targetMenitRaw) || 60);
+
+  const mDatang = parseTimeToMinutes(jam_datang);
+  const mPulang = parseTimeToMinutes(jam_pulang);
+
+  if (mDatang !== null && mPulang !== null && mPulang >= mDatang) {
+    const durasi_aktual_menit = mPulang - mDatang;
+    const selisih_menit = durasi_aktual_menit - durasi_target_menit;
+    const status_durasi = selisih_menit === 0 ? 'ontime' : selisih_menit < 0 ? 'kekurangan' : 'kelebihan';
+    return {
+      jam_datang,
+      jam_pulang,
+      durasi_target_menit,
+      durasi_aktual_menit,
+      status_durasi,
+      selisih_menit,
+    };
+  }
+
+  return {
+    jam_datang,
+    jam_pulang,
+    durasi_target_menit,
+    durasi_aktual_menit: null,
+    status_durasi: null,
+    selisih_menit: null,
+  };
+}
+
 app.post(
   '/api/monitor-harian',
   authMiddleware,
@@ -1636,6 +1903,11 @@ app.post(
       return res.status(400).json({ success: false, message: 'Kelas, guru, dan materi hari ini wajib diisi' });
     }
 
+    const [kelasRows] = await pool.query('SELECT jam_mulai, jam_selesai FROM kelas WHERE id = ?', [kelas_id]);
+    const defaultTargetMenit = kelasRows[0]
+      ? calcDurasiTargetFromKelas(kelasRows[0].jam_mulai, kelasRows[0].jam_selesai)
+      : 60;
+
     const [result] = await pool.query(
       'INSERT INTO monitor_harian (tanggal, kelas_id, guru_id, materi_hari_ini, catatan_kelas) VALUES (?, ?, ?, ?, ?)',
       [tanggal, kelas_id, guru_id, materi_hari_ini, catatan_kelas || null]
@@ -1646,14 +1918,33 @@ app.post(
       const siswaId = Number(item.siswa_id);
       if (!siswaId) continue;
       const st = ['hadir', 'izin', 'sakit', 'alfa'].includes(item.status) ? item.status : 'hadir';
+      const durasiData =
+        st === 'hadir'
+          ? computeAbsensiDurasi(item.jam_datang, item.jam_pulang, item.durasi_target_menit || defaultTargetMenit)
+          : {
+              jam_datang: null,
+              jam_pulang: null,
+              durasi_target_menit: Number(item.durasi_target_menit) || defaultTargetMenit,
+              durasi_aktual_menit: null,
+              status_durasi: null,
+              selisih_menit: null,
+            };
+
       await pool.query(
-        `INSERT INTO absensi_siswa (monitor_id, siswa_id, tanggal, status, materi_individu, catatan_guru)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO absensi_siswa
+         (monitor_id, siswa_id, tanggal, status, jam_datang, jam_pulang, durasi_target_menit, durasi_aktual_menit, status_durasi, selisih_menit, materi_individu, catatan_guru)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           monitorId,
           siswaId,
           tanggal,
           st,
+          durasiData.jam_datang,
+          durasiData.jam_pulang,
+          durasiData.durasi_target_menit,
+          durasiData.durasi_aktual_menit,
+          durasiData.status_durasi,
+          durasiData.selisih_menit,
           sanitizeStr(item.materi_individu, 255) || materi_hari_ini,
           sanitizeStr(item.catatan_guru, 300) || null,
         ]
@@ -1671,6 +1962,251 @@ app.delete(
   asyncHandler(async (req, res) => {
     await pool.query('DELETE FROM monitor_harian WHERE id = ?', [Number(req.params.id)]);
     res.json({ success: true, message: 'Sesi monitor harian dihapus' });
+  })
+);
+
+// =====================================================================
+// ABSENSI SISWA: JAM DATANG, JAM PULANG & KETERANGAN DURASI (ONTIME/KURANG/LEBIH)
+// =====================================================================
+app.get(
+  '/api/absensi-siswa',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal', 'nama_siswa'], 'tanggal');
+    const where = ['1=1'];
+    const params = [];
+
+    if (req.user.role === 'guru' && req.user.guru_id) {
+      where.push('(m.guru_id = ? OR k.guru_id = ?)');
+      params.push(req.user.guru_id, req.user.guru_id);
+    }
+    if (req.query.kelas_id) {
+      where.push('m.kelas_id = ?');
+      params.push(Number(req.query.kelas_id));
+    }
+    if (req.query.siswa_id) {
+      where.push('a.siswa_id = ?');
+      params.push(Number(req.query.siswa_id));
+    }
+    if (req.query.tanggal) {
+      where.push('a.tanggal = ?');
+      params.push(req.query.tanggal);
+    }
+    if (req.query.status) {
+      where.push('a.status = ?');
+      params.push(req.query.status);
+    }
+    if (req.query.status_durasi) {
+      where.push('a.status_durasi = ?');
+      params.push(req.query.status_durasi);
+    }
+    if (search) {
+      where.push('(s.nama_siswa LIKE ? OR s.nis LIKE ? OR k.nama_kelas LIKE ? OR g.nama LIKE ? OR a.materi_individu LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like, like);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM absensi_siswa a
+       JOIN monitor_harian m ON m.id = a.monitor_id
+       JOIN siswa s ON s.id = a.siswa_id
+       JOIN kelas k ON k.id = m.kelas_id
+       JOIN karyawan_guru g ON g.id = m.guru_id
+       WHERE ${whereSql}`,
+      params
+    );
+
+    const [rows] = await pool.query(
+      `SELECT a.*, s.nis, s.nama_siswa, s.nama_ortu, s.no_hp_ortu,
+              m.kelas_id, m.guru_id, m.materi_hari_ini,
+              k.nama_kelas, k.jam_mulai AS jadwal_mulai, k.jam_selesai AS jadwal_selesai,
+              g.nama AS nama_guru
+       FROM absensi_siswa a
+       JOIN monitor_harian m ON m.id = a.monitor_id
+       JOIN siswa s ON s.id = a.siswa_id
+       JOIN kelas k ON k.id = m.kelas_id
+       JOIN karyawan_guru g ON g.id = m.guru_id
+       WHERE ${whereSql}
+       ORDER BY a.tanggal DESC, a.jam_datang DESC, a.id DESC
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/absensi-siswa',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const siswa_id = Number(req.body.siswa_id);
+    const tanggal = req.body.tanggal || new Date().toISOString().slice(0, 10);
+    const st = ['hadir', 'izin', 'sakit', 'alfa'].includes(req.body.status) ? req.body.status : 'hadir';
+    const materi_individu = sanitizeStr(req.body.materi_individu, 255) || 'Pembelajaran Reguler';
+    const catatan_guru = sanitizeStr(req.body.catatan_guru, 300);
+
+    if (!siswa_id) {
+      return res.status(400).json({ success: false, message: 'Siswa wajib dipilih' });
+    }
+
+    const [siswaRows] = await pool.query('SELECT id, kelas_id FROM siswa WHERE id = ?', [siswa_id]);
+    if (siswaRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Siswa tidak ditemukan' });
+    }
+
+    const kelas_id = Number(req.body.kelas_id) || siswaRows[0].kelas_id;
+    if (!kelas_id) {
+      return res.status(400).json({ success: false, message: 'Siswa belum memiliki kelas, pilih kelas terlebih dahulu' });
+    }
+
+    const [kelasRows] = await pool.query('SELECT guru_id, jam_mulai, jam_selesai FROM kelas WHERE id = ?', [kelas_id]);
+    const defaultTargetMenit = kelasRows[0]
+      ? calcDurasiTargetFromKelas(kelasRows[0].jam_mulai, kelasRows[0].jam_selesai)
+      : 60;
+    const guru_id =
+      (req.user.role === 'guru' && req.user.guru_id) ||
+      Number(req.body.guru_id) ||
+      kelasRows[0]?.guru_id ||
+      1;
+
+    const [existingMonitor] = await pool.query(
+      'SELECT id FROM monitor_harian WHERE tanggal = ? AND kelas_id = ? ORDER BY id DESC LIMIT 1',
+      [tanggal, kelas_id]
+    );
+
+    let monitorId;
+    if (existingMonitor.length > 0) {
+      monitorId = existingMonitor[0].id;
+    } else {
+      const [mRes] = await pool.query(
+        'INSERT INTO monitor_harian (tanggal, kelas_id, guru_id, materi_hari_ini) VALUES (?, ?, ?, ?)',
+        [tanggal, kelas_id, guru_id, materi_individu]
+      );
+      monitorId = mRes.insertId;
+    }
+
+    const durasiData =
+      st === 'hadir'
+        ? computeAbsensiDurasi(req.body.jam_datang, req.body.jam_pulang, req.body.durasi_target_menit || defaultTargetMenit)
+        : {
+            jam_datang: null,
+            jam_pulang: null,
+            durasi_target_menit: Number(req.body.durasi_target_menit) || defaultTargetMenit,
+            durasi_aktual_menit: null,
+            status_durasi: null,
+            selisih_menit: null,
+          };
+
+    await pool.query(
+      `INSERT INTO absensi_siswa
+       (monitor_id, siswa_id, tanggal, status, jam_datang, jam_pulang, durasi_target_menit, durasi_aktual_menit, status_durasi, selisih_menit, materi_individu, catatan_guru)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         status = VALUES(status),
+         jam_datang = VALUES(jam_datang),
+         jam_pulang = VALUES(jam_pulang),
+         durasi_target_menit = VALUES(durasi_target_menit),
+         durasi_aktual_menit = VALUES(durasi_aktual_menit),
+         status_durasi = VALUES(status_durasi),
+         selisih_menit = VALUES(selisih_menit),
+         materi_individu = VALUES(materi_individu),
+         catatan_guru = VALUES(catatan_guru)`,
+      [
+        monitorId,
+        siswa_id,
+        tanggal,
+        st,
+        durasiData.jam_datang,
+        durasiData.jam_pulang,
+        durasiData.durasi_target_menit,
+        durasiData.durasi_aktual_menit,
+        durasiData.status_durasi,
+        durasiData.selisih_menit,
+        materi_individu,
+        catatan_guru || null,
+      ]
+    );
+
+    res.status(201).json({ success: true, message: 'Absensi jam belajar siswa berhasil disimpan' });
+  })
+);
+
+app.put(
+  '/api/absensi-siswa/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existing] = await pool.query(
+      `SELECT a.*, k.jam_mulai, k.jam_selesai
+       FROM absensi_siswa a
+       JOIN monitor_harian m ON m.id = a.monitor_id
+       JOIN kelas k ON k.id = m.kelas_id
+       WHERE a.id = ?`,
+      [id]
+    );
+    if (existing.length === 0) {
+      return res.status(404).json({ success: false, message: 'Data absensi siswa tidak ditemukan' });
+    }
+
+    const row = existing[0];
+    const st = ['hadir', 'izin', 'sakit', 'alfa'].includes(req.body.status) ? req.body.status : row.status;
+    const defaultTarget = row.durasi_target_menit || calcDurasiTargetFromKelas(row.jam_mulai, row.jam_selesai);
+    const durasiData =
+      st === 'hadir'
+        ? computeAbsensiDurasi(
+            req.body.jam_datang !== undefined ? req.body.jam_datang : row.jam_datang,
+            req.body.jam_pulang !== undefined ? req.body.jam_pulang : row.jam_pulang,
+            req.body.durasi_target_menit || defaultTarget
+          )
+        : {
+            jam_datang: null,
+            jam_pulang: null,
+            durasi_target_menit: Number(req.body.durasi_target_menit) || defaultTarget,
+            durasi_aktual_menit: null,
+            status_durasi: null,
+            selisih_menit: null,
+          };
+
+    const materi_individu =
+      req.body.materi_individu !== undefined ? sanitizeStr(req.body.materi_individu, 255) : row.materi_individu;
+    const catatan_guru =
+      req.body.catatan_guru !== undefined ? sanitizeStr(req.body.catatan_guru, 300) : row.catatan_guru;
+
+    await pool.query(
+      `UPDATE absensi_siswa SET
+        status = ?, jam_datang = ?, jam_pulang = ?, durasi_target_menit = ?,
+        durasi_aktual_menit = ?, status_durasi = ?, selisih_menit = ?,
+        materi_individu = ?, catatan_guru = ?
+       WHERE id = ?`,
+      [
+        st,
+        durasiData.jam_datang,
+        durasiData.jam_pulang,
+        durasiData.durasi_target_menit,
+        durasiData.durasi_aktual_menit,
+        durasiData.status_durasi,
+        durasiData.selisih_menit,
+        materi_individu || null,
+        catatan_guru || null,
+        id,
+      ]
+    );
+    res.json({ success: true, message: 'Absensi jam belajar siswa diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/absensi-siswa/:id',
+  authMiddleware,
+  requireRole('owner', 'admin', 'guru'),
+  asyncHandler(async (req, res) => {
+    await pool.query('DELETE FROM absensi_siswa WHERE id = ?', [Number(req.params.id)]);
+    res.json({ success: true, message: 'Data absensi siswa dihapus' });
   })
 );
 
@@ -3359,7 +3895,10 @@ app.get(
   asyncHandler(async (req, res) => {
     const children = await getOrtuChildren(req.user.id);
     if (children.length === 0) {
-      return res.json({ success: true, data: { anak: [], kehadiran_terbaru: [], pembayaran_terbaru: [], laporan_terbaru: [] } });
+      return res.json({
+        success: true,
+        data: { anak: [], kehadiran_terbaru: [], pembayaran_terbaru: [], laporan_terbaru: [], jadwal_pengganti: [] },
+      });
     }
     const ids = children.map((c) => c.id);
     const now = new Date();
@@ -3377,7 +3916,8 @@ app.get(
     );
 
     const [kehadiran] = await pool.query(
-      `SELECT a.*, s.nama_siswa, m.materi_hari_ini, m.catatan_kelas, k.nama_kelas, g.nama AS nama_guru
+      `SELECT a.*, s.nama_siswa, m.materi_hari_ini, m.catatan_kelas, k.nama_kelas,
+              k.jam_mulai AS jadwal_mulai, k.jam_selesai AS jadwal_selesai, g.nama AS nama_guru
        FROM absensi_siswa a
        JOIN monitor_harian m ON m.id = a.monitor_id
        JOIN siswa s ON s.id = a.siswa_id
@@ -3411,6 +3951,18 @@ app.get(
       [ids]
     );
 
+    const [jadwalPengganti] = await pool.query(
+      `SELECT jp.*, s.nama_siswa, k.nama_kelas, g.nama AS nama_guru
+       FROM jadwal_pengganti jp
+       JOIN siswa s ON s.id = jp.siswa_id
+       LEFT JOIN kelas k ON k.id = jp.kelas_id
+       LEFT JOIN karyawan_guru g ON g.id = jp.guru_id
+       WHERE jp.siswa_id IN (?)
+       ORDER BY FIELD(jp.status_kehadiran, 'terjadwal', 'hadir', 'tidak_hadir', 'batal'), jp.tanggal_pengganti DESC, jp.id DESC
+       LIMIT 10`,
+      [ids]
+    );
+
     res.json({
       success: true,
       data: {
@@ -3422,6 +3974,7 @@ app.get(
         kehadiran_terbaru: kehadiran,
         pembayaran_terbaru: pembayaran,
         laporan_terbaru: laporan.map(normalizeDetailNilai),
+        jadwal_pengganti: jadwalPengganti,
       },
     });
   })
@@ -3443,10 +3996,14 @@ app.get(
       where.push('a.siswa_id = ?');
       params.push(Number(req.query.siswa_id));
     }
+    if (req.query.status_durasi) {
+      where.push('a.status_durasi = ?');
+      params.push(req.query.status_durasi);
+    }
     if (search) {
-      where.push('(m.materi_hari_ini LIKE ? OR a.materi_individu LIKE ? OR g.nama LIKE ?)');
+      where.push('(m.materi_hari_ini LIKE ? OR a.materi_individu LIKE ? OR g.nama LIKE ? OR s.nama_siswa LIKE ?)');
       const like = `%${search}%`;
-      params.push(like, like, like);
+      params.push(like, like, like, like);
     }
 
     const whereSql = where.join(' AND ');
@@ -3454,12 +4011,14 @@ app.get(
       `SELECT COUNT(*) AS total
        FROM absensi_siswa a
        JOIN monitor_harian m ON m.id = a.monitor_id
+       JOIN siswa s ON s.id = a.siswa_id
        JOIN karyawan_guru g ON g.id = m.guru_id
        WHERE ${whereSql}`,
       params
     );
     const [rows] = await pool.query(
-      `SELECT a.*, s.nama_siswa, m.materi_hari_ini, m.catatan_kelas, k.nama_kelas, g.nama AS nama_guru
+      `SELECT a.*, s.nama_siswa, m.materi_hari_ini, m.catatan_kelas, k.nama_kelas,
+              k.jam_mulai AS jadwal_mulai, k.jam_selesai AS jadwal_selesai, g.nama AS nama_guru
        FROM absensi_siswa a
        JOIN monitor_harian m ON m.id = a.monitor_id
        JOIN siswa s ON s.id = a.siswa_id

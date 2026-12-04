@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet } from '@/utils/request';
 import { NAMA_BULAN, formatJam, formatRupiah, formatTanggal } from '@/utils/format';
+import { renderDurasiDetail } from '@/pages/akademik/AbsensiSiswaPage';
 
 export function OrtuDashboardPage() {
   const [data, setData] = useState(null);
@@ -114,10 +115,16 @@ export function OrtuDashboardPage() {
                 data.kehadiran_terbaru.slice(0, 5).map((item) => (
                   <div key={item.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold text-slate-500">{formatTanggal(item.tanggal)}</span>
                         <span className="text-xs font-semibold text-[#7C1248]">• {item.nama_siswa}</span>
                         <StatusBadge status={item.status} />
+                        {(item.jam_datang || item.jam_pulang) && (
+                          <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
+                            Datang {item.jam_datang ? formatJam(item.jam_datang) : '-'} • Pulang{' '}
+                            {item.jam_pulang ? formatJam(item.jam_pulang) : 'Belum pulang'}
+                          </span>
+                        )}
                       </div>
                       <p className="text-sm font-bold text-slate-900 mt-1">
                         {item.materi_individu || item.materi_hari_ini}
@@ -126,10 +133,57 @@ export function OrtuDashboardPage() {
                         Guru: <strong>{item.nama_guru}</strong> {item.catatan_guru ? `• "${item.catatan_guru}"` : ''}
                       </p>
                     </div>
+                    <div className="shrink-0 sm:text-right">{renderDurasiDetail(item)}</div>
                   </div>
                 ))
               )}
             </div>
+          </div>
+
+          {/* Jadwal Pengganti Siswa */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <CalendarCheck className="w-4 h-4 text-[#7C1248]" />
+                Jadwal Pengganti Siswa
+              </h3>
+              <Link to="/ortu/jadwal-pengganti" className="text-xs font-semibold text-[#7C1248] hover:underline">
+                Lihat Semua
+              </Link>
+            </div>
+            {(data?.jadwal_pengganti || []).length === 0 ? (
+              <p className="text-sm text-slate-400 py-2">Belum ada jadwal pengganti yang ditetapkan guru.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {data.jadwal_pengganti.slice(0, 5).map((jp) => (
+                  <div key={jp.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-[#7C1248]">{jp.nama_siswa}</span>
+                        <span className="text-xs text-slate-400">•</span>
+                        <span className="text-xs font-semibold text-rose-700">
+                          Pengganti tgl {jp.hari_asal ? `${jp.hari_asal}, ` : ''}
+                          {formatTanggal(jp.tanggal_asal)}
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {jp.hari_pengganti ? `${jp.hari_pengganti}, ` : ''}
+                        {formatTanggal(jp.tanggal_pengganti)} • {formatJam(jp.jam_mulai)} - {formatJam(jp.jam_selesai)} WIB
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {jp.nama_kelas || 'Reguler'} {jp.ruangan ? `(${jp.ruangan})` : ''}
+                        {jp.nama_guru ? ` • Guru: ${jp.nama_guru}` : ''}
+                        {jp.alasan_tidak_masuk ? ` • Alasan: ${jp.alasan_tidak_masuk}` : ''}
+                      </p>
+                      {jp.catatan && <p className="text-xs text-slate-600 italic">“{jp.catatan}”</p>}
+                    </div>
+                    <div className="shrink-0">
+                      <StatusBadge status={jp.status_kehadiran} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Riwayat SPP & Monthly Report Ringkas */}

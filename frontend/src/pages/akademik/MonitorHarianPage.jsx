@@ -14,7 +14,19 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost } from '@/utils/request';
-import { formatTanggal } from '@/utils/format';
+import { formatJam, formatTanggal } from '@/utils/format';
+
+function calcDurasiPreview(jamDatang, jamPulang, targetMenit = 60) {
+  if (!jamDatang || !jamPulang) return null;
+  const [h1, m1] = String(jamDatang).split(':').map(Number);
+  const [h2, m2] = String(jamPulang).split(':').map(Number);
+  if ([h1, m1, h2, m2].some(Number.isNaN)) return null;
+  const diff = h2 * 60 + m2 - (h1 * 60 + m1);
+  if (diff < 0) return null;
+  const selisih = diff - (Number(targetMenit) || 60);
+  const status = selisih === 0 ? 'ontime' : selisih < 0 ? 'kekurangan' : 'kelebihan';
+  return { aktual: diff, selisih, status };
+}
 
 export function MonitorHarianPage() {
   const { user } = useAuth();
@@ -78,6 +90,11 @@ export function MonitorHarianPage() {
 
   const handleKelasChange = async (kelasId) => {
     const selectedKelas = kelasList.find((k) => String(k.id) === String(kelasId));
+    const defaultDatang = selectedKelas?.jam_mulai ? String(selectedKelas.jam_mulai).slice(0, 5) : '09:00';
+    const defaultPulang = selectedKelas?.jam_selesai ? String(selectedKelas.jam_selesai).slice(0, 5) : '10:00';
+    const preview = calcDurasiPreview(defaultDatang, defaultPulang, 60);
+    const defaultTarget = preview?.aktual > 0 ? preview.aktual : 60;
+
     setForm((f) => ({
       ...f,
       kelas_id: kelasId,
@@ -93,6 +110,9 @@ export function MonitorHarianPage() {
         siswa_id: s.id,
         nama_siswa: s.nama_siswa,
         status: 'hadir',
+        jam_datang: defaultDatang,
+        jam_pulang: defaultPulang,
+        durasi_target_menit: defaultTarget,
         materi_individu: '',
         catatan_guru: '',
       }));
@@ -287,44 +307,111 @@ export function MonitorHarianPage() {
           {form.siswa_absensi.length > 0 && (
             <div className="border border-slate-200 rounded-xl overflow-hidden">
               <div className="bg-slate-50 px-4 py-2 text-xs font-bold text-slate-600 uppercase">
-                Daftar Hadir & Catatan per Siswa
+                Daftar Hadir, Jam Datang / Pulang &amp; Catatan per Siswa
               </div>
-              <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
-                {form.siswa_absensi.map((item, idx) => (
-                  <div key={item.siswa_id} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                    <div className="sm:col-span-4 text-sm font-semibold text-slate-800">{item.nama_siswa}</div>
-                    <div className="sm:col-span-3">
-                      <AppSelect
-                        value={item.status}
-                        isSearchable={false}
-                        options={[
-                          { value: 'hadir', label: 'Hadir' },
-                          { value: 'izin', label: 'Izin' },
-                          { value: 'sakit', label: 'Sakit' },
-                          { value: 'alfa', label: 'Alfa' },
-                        ]}
-                        onChange={(val) => {
-                          const next = [...form.siswa_absensi];
-                          next[idx].status = val;
-                          setForm((f) => ({ ...f, siswa_absensi: next }));
-                        }}
-                      />
+              <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                {form.siswa_absensi.map((item, idx) => {
+                  const preview =
+                    item.status === 'hadir'
+                      ? calcDurasiPreview(item.jam_datang, item.jam_pulang, item.durasi_target_menit)
+                      : null;
+                  return (
+                    <div key={item.siswa_id} className="p-3 space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <div className="sm:col-span-4 text-sm font-semibold text-slate-800">{item.nama_siswa}</div>
+                        <div className="sm:col-span-3">
+                          <AppSelect
+                            value={item.status}
+                            isSearchable={false}
+                            options={[
+                              { value: 'hadir', label: 'Hadir' },
+                              { value: 'izin', label: 'Izin' },
+                              { value: 'sakit', label: 'Sakit' },
+                              { value: 'alfa', label: 'Alfa' },
+                            ]}
+                            onChange={(val) => {
+                              const next = [...form.siswa_absensi];
+                              next[idx].status = val;
+                              setForm((f) => ({ ...f, siswa_absensi: next }));
+                            }}
+                          />
+                        </div>
+                        <div className="sm:col-span-5">
+                          <input
+                            type="text"
+                            placeholder="Catatan khusus anak (opsional)"
+                            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                            value={item.catatan_guru}
+                            onChange={(e) => {
+                              const next = [...form.siswa_absensi];
+                              next[idx].catatan_guru = e.target.value;
+                              setForm((f) => ({ ...f, siswa_absensi: next }));
+                            }}
+                          />
+                        </div>
+                      </div>
+                      {item.status === 'hadir' && (
+                        <div className="flex flex-wrap items-center gap-2 pl-1 text-xs">
+                          <label className="inline-flex items-center gap-1 text-slate-500">
+                            Datang:
+                            <input
+                              type="time"
+                              className="px-2 py-1 rounded-lg border border-slate-200 text-slate-800 font-semibold"
+                              value={item.jam_datang || ''}
+                              onChange={(e) => {
+                                const next = [...form.siswa_absensi];
+                                next[idx].jam_datang = e.target.value;
+                                setForm((f) => ({ ...f, siswa_absensi: next }));
+                              }}
+                            />
+                          </label>
+                          <label className="inline-flex items-center gap-1 text-slate-500">
+                            Pulang:
+                            <input
+                              type="time"
+                              className="px-2 py-1 rounded-lg border border-slate-200 text-slate-800 font-semibold"
+                              value={item.jam_pulang || ''}
+                              onChange={(e) => {
+                                const next = [...form.siswa_absensi];
+                                next[idx].jam_pulang = e.target.value;
+                                setForm((f) => ({ ...f, siswa_absensi: next }));
+                              }}
+                            />
+                          </label>
+                          <label className="inline-flex items-center gap-1 text-slate-500">
+                            Target (mnt):
+                            <input
+                              type="number"
+                              min={15}
+                              max={240}
+                              className="w-16 px-2 py-1 rounded-lg border border-slate-200 text-slate-800 font-semibold tabular-nums"
+                              value={item.durasi_target_menit || 60}
+                              onChange={(e) => {
+                                const next = [...form.siswa_absensi];
+                                next[idx].durasi_target_menit = Number(e.target.value) || 60;
+                                setForm((f) => ({ ...f, siswa_absensi: next }));
+                              }}
+                            />
+                          </label>
+                          {preview && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <StatusBadge
+                                status={preview.status}
+                                label={
+                                  preview.status === 'ontime'
+                                    ? `On Time (${preview.aktual} mnt)`
+                                    : preview.status === 'kekurangan'
+                                      ? `Kurang ${Math.abs(preview.selisih)} mnt (${preview.aktual} mnt)`
+                                      : `Lebih +${preview.selisih} mnt (${preview.aktual} mnt)`
+                                }
+                              />
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <div className="sm:col-span-5">
-                      <input
-                        type="text"
-                        placeholder="Catatan khusus anak (opsional)"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200"
-                        value={item.catatan_guru}
-                        onChange={(e) => {
-                          const next = [...form.siswa_absensi];
-                          next[idx].catatan_guru = e.target.value;
-                          setForm((f) => ({ ...f, siswa_absensi: next }));
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -355,9 +442,18 @@ export function MonitorHarianPage() {
                 <div key={s.id} className="p-3 flex items-center justify-between gap-3 text-sm">
                   <div>
                     <p className="font-semibold text-slate-900">{s.nama_siswa}</p>
+                    {(s.jam_datang || s.jam_pulang) && (
+                      <p className="text-xs text-slate-600 font-medium mt-0.5 tabular-nums">
+                        Datang: {s.jam_datang ? formatJam(s.jam_datang) : '-'} • Pulang: {s.jam_pulang ? formatJam(s.jam_pulang) : 'Belum pulang'}
+                        {s.durasi_aktual_menit != null ? ` (${s.durasi_aktual_menit} mnt)` : ''}
+                      </p>
+                    )}
                     {s.catatan_guru && <p className="text-xs text-slate-500">{s.catatan_guru}</p>}
                   </div>
-                  <StatusBadge status={s.status} />
+                  <div className="flex flex-col items-end gap-1">
+                    <StatusBadge status={s.status} />
+                    {s.status_durasi && <StatusBadge status={s.status_durasi} />}
+                  </div>
                 </div>
               ))}
             </div>

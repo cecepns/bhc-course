@@ -6,11 +6,20 @@ import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
 import { StatusBadge } from '@/components/StatusBadge';
 import { KuitansiModal } from '@/components/KuitansiModal';
+import { AppSelect } from '@/components/AppSelect';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet } from '@/utils/request';
-import { NAMA_BULAN, formatRupiah, formatTanggal } from '@/utils/format';
+import { NAMA_BULAN, formatJam, formatRupiah, formatTanggal } from '@/utils/format';
 import { printMonthlyReport } from '@/utils/printReport';
+import { renderDurasiDetail } from '@/pages/akademik/AbsensiSiswaPage';
+
+const DURASI_FILTER_OPTIONS = [
+  { value: '', label: 'Semua Ket. Durasi' },
+  { value: 'ontime', label: 'On Time' },
+  { value: 'kekurangan', label: 'Kekurangan Waktu' },
+  { value: 'kelebihan', label: 'Kelebihan Waktu' },
+];
 
 export function OrtuKehadiranPage() {
   const [rows, setRows] = useState([]);
@@ -18,12 +27,18 @@ export function OrtuKehadiranPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
+  const [statusDurasi, setStatusDurasi] = useState('');
 
   const fetchList = useCallback(
     async (page = 1, limit = pagination.limit) => {
       setLoading(true);
       try {
-        const res = await requestGet(API_ENDPOINTS.ORTU.KEHADIRAN, { page, limit, search: debouncedSearch });
+        const res = await requestGet(API_ENDPOINTS.ORTU.KEHADIRAN, {
+          page,
+          limit,
+          search: debouncedSearch,
+          status_durasi: statusDurasi,
+        });
         setRows(res.data || []);
         setPagination(res.pagination);
       } catch (err) {
@@ -32,40 +47,85 @@ export function OrtuKehadiranPage() {
         setLoading(false);
       }
     },
-    [debouncedSearch, pagination.limit]
+    [debouncedSearch, statusDurasi, pagination.limit]
   );
 
   useEffect(() => {
     fetchList(1, pagination.limit);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, statusDurasi]);
 
   const columns = [
-    { key: 'tanggal', label: 'Tanggal', render: (r) => <span className="font-semibold">{formatTanggal(r.tanggal)}</span> },
-    { key: 'nama_siswa', label: 'Siswa', render: (r) => <span className="font-semibold text-slate-900">{r.nama_siswa}</span> },
+    { key: 'tanggal', label: 'Tanggal', render: (r) => <span className="font-semibold whitespace-nowrap">{formatTanggal(r.tanggal)}</span> },
     {
-      key: 'materi',
-      label: 'Materi yang Dipelajari',
+      key: 'nama_siswa',
+      label: 'Siswa',
       render: (r) => (
         <div>
-          <p className="font-medium text-slate-900">{r.materi_individu || r.materi_hari_ini}</p>
-          {r.catatan_guru && <p className="text-xs text-slate-500 mt-0.5">{r.catatan_guru}</p>}
+          <p className="font-semibold text-slate-900">{r.nama_siswa}</p>
+          <p className="text-xs text-slate-500">{r.nama_kelas}</p>
         </div>
       ),
     },
-    { key: 'nama_guru', label: 'Guru Pengajar' },
+    {
+      key: 'jam_datang',
+      label: 'Jam Datang',
+      render: (r) => (
+        <div>
+          <p className="font-semibold text-slate-900 tabular-nums">{r.jam_datang ? formatJam(r.jam_datang) : '-'}</p>
+          <p className="text-xs text-slate-500">{r.jadwal_mulai ? `Jadwal ${formatJam(r.jadwal_mulai)}` : ''}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'jam_pulang',
+      label: 'Jam Pulang',
+      render: (r) => (
+        <div>
+          <p className="font-semibold text-slate-900 tabular-nums">{r.jam_pulang ? formatJam(r.jam_pulang) : '-'}</p>
+          <p className="text-xs text-slate-500">
+            {r.durasi_aktual_menit != null ? `${r.durasi_aktual_menit} menit` : r.status === 'hadir' ? 'Belum pulang' : ''}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'status_durasi',
+      label: 'Ket. Durasi',
+      render: (r) => renderDurasiDetail(r),
+    },
+    {
+      key: 'materi',
+      label: 'Materi & Guru',
+      render: (r) => (
+        <div>
+          <p className="font-medium text-slate-900">{r.materi_individu || r.materi_hari_ini}</p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Guru: {r.nama_guru} {r.catatan_guru ? `• "${r.catatan_guru}"` : ''}
+          </p>
+        </div>
+      ),
+    },
     { key: 'status', label: 'Kehadiran', render: (r) => <StatusBadge status={r.status} /> },
   ];
 
   return (
-    <Layout title="Kehadiran & Materi Belajar">
-      <PageHeader title="Riwayat Kehadiran, Materi & Guru Pengajar" />
+    <Layout title="Kehadiran & Jam Belajar">
+      <PageHeader
+        title="Riwayat Kehadiran, Jam Datang / Pulang & Materi"
+        subtitle="Pantau jam kedatangan, jam pulang, durasi les (On Time / Kurang / Lebih), serta materi anak"
+      />
       <DataTable
         columns={columns}
         data={rows}
         loading={loading}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Cari materi atau nama guru..."
+        searchPlaceholder="Cari materi, siswa, atau nama guru..."
+        filters={
+          <div className="w-44">
+            <AppSelect options={DURASI_FILTER_OPTIONS} value={statusDurasi} onChange={(val) => setStatusDurasi(val)} />
+          </div>
+        }
         pagination={pagination}
         onPageChange={(p) => fetchList(p, pagination.limit)}
         onLimitChange={(l) => fetchList(1, l)}

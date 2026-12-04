@@ -35,6 +35,7 @@ import {
   FolderKanban,
   Sparkles,
   NotebookPen,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { formatTanggalLengkap } from '@/utils/format';
@@ -44,6 +45,8 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
     const items = [
       { to: '/guru/absensi', label: 'Absensi GPS', icon: MapPin, key: 'absensi' },
       { to: '/guru/jadwal', label: 'Jadwal & Kelas', icon: School, key: 'jadwal' },
+      { to: '/guru/jadwal-pengganti', label: 'Jadwal Pengganti', icon: CalendarClock, key: 'jadwal_pengganti' },
+      { to: '/guru/absensi-siswa', label: 'Absensi Jam Siswa', icon: Clock, key: 'absensi_siswa' },
       { to: '/guru/monitor-harian', label: 'Monitor Harian', icon: ClipboardList, key: 'monitor_harian' },
       { to: '/guru/perkembangan', label: 'Monthly Report', icon: FileBarChart2, key: 'perkembangan' },
       { to: '/akademik/materi-soal', label: 'Materi & Bank Soal', icon: NotebookPen, key: 'materi_soal' },
@@ -69,7 +72,8 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
         title: 'PORTAL ORANG TUA',
         items: [
           { to: '/ortu', label: 'Ringkasan Anak', icon: LayoutDashboard },
-          { to: '/ortu/kehadiran', label: 'Kehadiran & Materi', icon: ClipboardList },
+          { to: '/ortu/kehadiran', label: 'Kehadiran & Jam Belajar', icon: ClipboardList },
+          { to: '/ortu/jadwal-pengganti', label: 'Jadwal Pengganti', icon: CalendarClock },
           { to: '/ortu/pembayaran', label: 'Riwayat SPP', icon: Wallet },
           { to: '/ortu/perkembangan', label: 'Laporan Perkembangan', icon: FileBarChart2 },
           { to: '/informasi/sop-ortu', label: 'SOP Orang Tua', icon: BookOpenCheck },
@@ -122,7 +126,9 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       collapsible: true,
       items: [
         { to: '/akademik/jadwal', label: 'Jadwal & Kelas Kosong', icon: CalendarDays },
+        { to: '/akademik/jadwal-pengganti', label: 'Jadwal Pengganti', icon: CalendarClock },
         { to: '/akademik/kelas', label: 'Data Kelas', icon: School },
+        { to: '/akademik/absensi-siswa', label: 'Absensi Jam Siswa', icon: Clock },
         { to: '/akademik/monitor-harian', label: 'Monitor Harian', icon: ClipboardList },
         { to: '/akademik/perkembangan', label: 'Monthly Report Siswa', icon: FileBarChart2 },
         { to: '/akademik/materi-soal', label: 'Materi & Bank Soal', icon: NotebookPen },

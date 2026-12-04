@@ -37,6 +37,12 @@ const BADGE_STYLES = {
   ortu: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   umum: 'bg-amber-50 text-amber-700 border-amber-200',
   arsip: 'bg-slate-100 text-slate-600 border-slate-200',
+  ontime: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  kekurangan: 'bg-rose-50 text-rose-700 border-rose-200',
+  kelebihan: 'bg-sky-50 text-sky-700 border-sky-200',
+  sedang_belajar: 'bg-amber-50 text-amber-700 border-amber-200',
+  terjadwal: 'bg-sky-50 text-sky-700 border-sky-200',
+  batal: 'bg-slate-100 text-slate-500 border-slate-200',
 };
 
 const LABELS = {
@@ -58,6 +64,12 @@ const LABELS = {
   guru: 'SOP Guru',
   ortu: 'SOP Orang Tua',
   umum: 'SOP Umum',
+  ontime: 'On Time',
+  kekurangan: 'Kekurangan Waktu',
+  kelebihan: 'Kelebihan Waktu',
+  sedang_belajar: 'Sedang Belajar',
+  terjadwal: 'Terjadwal',
+  batal: 'Dibatalkan',
 };
 
 export function StatusBadge({ status, label }) {

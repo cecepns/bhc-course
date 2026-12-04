@@ -9,6 +9,7 @@ USE `bimbel_anak_hebat`;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `jadwal_pengganti`;
 DROP TABLE IF EXISTS `trial_class`;
 DROP TABLE IF EXISTS `materi_bank_soal`;
 DROP TABLE IF EXISTS `catatan_rapat`;
@@ -212,6 +213,12 @@ CREATE TABLE `absensi_siswa` (
   `siswa_id` INT NOT NULL,
   `tanggal` DATE NOT NULL,
   `status` ENUM('hadir', 'izin', 'sakit', 'alfa') NOT NULL DEFAULT 'hadir',
+  `jam_datang` TIME NULL,
+  `jam_pulang` TIME NULL,
+  `durasi_target_menit` SMALLINT NOT NULL DEFAULT 60,
+  `durasi_aktual_menit` SMALLINT NULL,
+  `status_durasi` ENUM('ontime', 'kekurangan', 'kelebihan') NULL,
+  `selisih_menit` SMALLINT NULL,
   `materi_individu` VARCHAR(255) NULL,
   `catatan_guru` TEXT NULL,
   UNIQUE KEY `uniq_monitor_siswa` (`monitor_id`, `siswa_id`),
@@ -469,6 +476,30 @@ CREATE TABLE `trial_class` (
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 23. Tabel Jadwal Pengganti Siswa
+CREATE TABLE `jadwal_pengganti` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `siswa_id` INT NOT NULL,
+  `kelas_id` INT NULL,
+  `guru_id` INT NULL,
+  `tanggal_asal` DATE NOT NULL,
+  `hari_asal` VARCHAR(30) NULL,
+  `alasan_tidak_masuk` VARCHAR(255) NULL,
+  `tanggal_pengganti` DATE NOT NULL,
+  `hari_pengganti` VARCHAR(30) NULL,
+  `jam_mulai` TIME NOT NULL,
+  `jam_selesai` TIME NOT NULL,
+  `ruangan` VARCHAR(50) NULL,
+  `status_kehadiran` ENUM('terjadwal', 'hadir', 'tidak_hadir', 'batal') NOT NULL DEFAULT 'terjadwal',
+  `catatan` TEXT NULL,
+  `created_by` INT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`kelas_id`) REFERENCES `kelas`(`id`) ON DELETE SET NULL,
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 17. Tabel Target Bulanan
 CREATE TABLE `target_bulanan` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
@@ -606,12 +637,12 @@ INSERT INTO `monitor_harian` (`id`, `tanggal`, `kelas_id`, `guru_id`, `materi_ha
 (2, '2026-12-01', 3, 2, 'Matematika: Operasi Hitung Pecahan Campuran & Soal Cerita', 'Latihan 10 soal mandiri selesai dengan baik.'),
 (3, '2026-12-02', 2, 3, 'Modul AHE Level 1 Halaman 8-10: Pengenalan vokal a-i-u-e-o', 'Perlu pengulangan pelafalan huruf e dan i di rumah.');
 
-INSERT INTO `absensi_siswa` (`monitor_id`, `siswa_id`, `tanggal`, `status`, `materi_individu`, `catatan_guru`) VALUES
-(1, 1, '2026-12-01', 'hadir', 'AHE Level 2 Hal 15 (Membaca lancar tanpa mengeja)', 'Alif sudah sangat percaya diri membaca kalimat pendek.'),
-(1, 3, '2026-12-01', 'hadir', 'AHE Level 2 Hal 14 (Suku kata ng)', 'Kenzo perlu latihan fokus 5 menit di awal sesi.'),
-(2, 2, '2026-12-01', 'hadir', 'Pecahan campuran & penyederhanaan', 'Naira sangat teliti mengerjakan soal cerita.'),
-(2, 5, '2026-12-01', 'hadir', 'Pecahan senilai & penjumlahan pecahan', 'Rafka mulai paham menyamakan penyebut.'),
-(3, 4, '2026-12-02', 'hadir', 'AHE Level 1 Hal 9', 'Zoya aktif menjawab saat tebak huruf.');
+INSERT INTO `absensi_siswa` (`monitor_id`, `siswa_id`, `tanggal`, `status`, `jam_datang`, `jam_pulang`, `durasi_target_menit`, `durasi_aktual_menit`, `status_durasi`, `selisih_menit`, `materi_individu`, `catatan_guru`) VALUES
+(1, 1, '2026-12-01', 'hadir', '09:00:00', '10:00:00', 60, 60, 'ontime', 0, 'AHE Level 2 Hal 15 (Membaca lancar tanpa mengeja)', 'Alif sudah sangat percaya diri membaca kalimat pendek.'),
+(1, 3, '2026-12-01', 'hadir', '09:05:00', '10:00:00', 60, 55, 'kekurangan', -5, 'AHE Level 2 Hal 14 (Suku kata ng)', 'Kenzo perlu latihan fokus 5 menit di awal sesi.'),
+(2, 2, '2026-12-01', 'hadir', '15:00:00', '16:30:00', 90, 90, 'ontime', 0, 'Pecahan campuran & penyederhanaan', 'Naira sangat teliti mengerjakan soal cerita.'),
+(2, 5, '2026-12-01', 'hadir', '15:00:00', '16:40:00', 90, 100, 'kelebihan', 10, 'Pecahan senilai & penjumlahan pecahan', 'Rafka mulai paham menyamakan penyebut.'),
+(3, 4, '2026-12-02', 'hadir', '15:30:00', '16:30:00', 60, 60, 'ontime', 0, 'AHE Level 1 Hal 9', 'Zoya aktif menjawab saat tebak huruf.');
 
 INSERT INTO `laporan_perkembangan` (`siswa_id`, `guru_id`, `bulan`, `tahun`, `capaian_level`, `nilai_membaca`, `nilai_pemahaman`, `nilai_konsentrasi`, `nilai_kemandirian`, `nilai_sikap`, `catatan_perkembangan`, `rekomendasi_ortu`) VALUES
 (1, 1, 11, 2026, 'AHE Level 2 - Modul B (Lancar Suku Kata Terbuka)', 5, 4, 4, 4, 5, 'Alif menunjukkan kemajuan pesat bulan November. Sudah mampu membaca kalimat 4-5 kata tanpa mengeja terputus.', 'Dampingi membaca buku cerita bergambar 10 menit sebelum tidur.'),
@@ -750,5 +781,11 @@ INSERT INTO `trial_class` (`id`, `nama_siswa`, `kelas_saat_ini`, `sekolah`, `nam
 (4, 'Keyla Putri', '5 SD', 'SD Muhammadiyah', 'Ibu Maya Sari', '628123450014', 'Matematika & Bahasa Inggris', 2, 2025, '2025-12-23', '09:00 - 10:30', 'lanjut_daftar', 'Langsung cocok dan daftar paket 6 bulan.', 5),
 (5, 'Gibran Mahendra', '10 SMA', 'SMAN 1 Magetan', 'Ibu Ratna', '628123450015', 'Bimbel SMA', 1, 2026, '2026-06-22', '15:00 - 16:30', 'lanjut_daftar', 'Materi persiapan ulangan sangat terstruktur.', 5),
 (6, 'Kiana Azzahra', 'TK A', 'TK Aisyiyah', 'Bunda Tari', '628123450016', 'Baca Tulis AHE', 2, 2026, '2026-12-21', '09:00 - 10:30', 'terdaftar', NULL, NULL);
+
+INSERT INTO `jadwal_pengganti`
+  (`id`, `siswa_id`, `kelas_id`, `guru_id`, `tanggal_asal`, `hari_asal`, `alasan_tidak_masuk`, `tanggal_pengganti`, `hari_pengganti`, `jam_mulai`, `jam_selesai`, `ruangan`, `status_kehadiran`, `catatan`)
+VALUES
+  (1, 1, 1, 1, '2026-12-01', 'Selasa', 'Sakit demam ringan (izin orang tua)', '2026-12-05', 'Sabtu', '10:30:00', '11:30:00', 'Ruang Ceria 1', 'hadir', 'Alhamdulillah Alif hadir mengganti sesi Selasa dengan materi suku kata tertutup.'),
+  (2, 2, 3, 2, '2026-12-03', 'Kamis', 'Acara keluarga di luar kota', '2026-12-06', 'Minggu', '09:30:00', '11:00:00', 'Ruang Pintar', 'terjadwal', 'Jadwal pengganti persiapan ulangan Matematika.');
 
 SET FOREIGN_KEY_CHECKS = 1;
