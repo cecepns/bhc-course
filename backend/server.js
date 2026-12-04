@@ -56,6 +56,187 @@ const pool = mysql.createPool({
   dateStrings: true,
 });
 
+async function ensureColumnsExist(tableName, columnSpecs) {
+  const [cols] = await pool.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+    [tableName]
+  );
+  const existing = new Set(cols.map((c) => String(c.COLUMN_NAME).toLowerCase()));
+  for (const spec of columnSpecs) {
+    if (!existing.has(spec.name.toLowerCase())) {
+      await pool.query(`ALTER TABLE \`${tableName}\` ADD COLUMN ${spec.definition}`);
+    }
+  }
+}
+
+let schemaReadyPromise = null;
+function ensureSchemaUpToDate() {
+  if (schemaReadyPromise) return schemaReadyPromise;
+  schemaReadyPromise = (async () => {
+    try {
+      await ensureColumnsExist('program', [
+        { name: 'jenjang', definition: "`jenjang` VARCHAR(50) NOT NULL DEFAULT 'TK-SD' AFTER `kategori`" },
+      ]);
+
+      await ensureColumnsExist('paket_spp', [
+        { name: 'jenjang', definition: "`jenjang` VARCHAR(50) NOT NULL DEFAULT 'TK-SD' AFTER `badge`" },
+      ]);
+
+      await ensureColumnsExist('absensi_siswa', [
+        { name: 'jam_datang', definition: '`jam_datang` TIME NULL AFTER `status`' },
+        { name: 'jam_pulang', definition: '`jam_pulang` TIME NULL AFTER `jam_datang`' },
+        { name: 'durasi_target_menit', definition: '`durasi_target_menit` SMALLINT NOT NULL DEFAULT 60 AFTER `jam_pulang`' },
+        { name: 'durasi_aktual_menit', definition: '`durasi_aktual_menit` SMALLINT NULL AFTER `durasi_target_menit`' },
+        { name: 'status_durasi', definition: "`status_durasi` ENUM('ontime', 'kekurangan', 'kelebihan') NULL AFTER `durasi_aktual_menit`" },
+        { name: 'selisih_menit', definition: '`selisih_menit` SMALLINT NULL AFTER `status_durasi`' },
+      ]);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`sop_dokumen\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`judul\` VARCHAR(160) NOT NULL,
+          \`kategori\` ENUM('guru', 'ortu', 'umum') NOT NULL DEFAULT 'guru',
+          \`ringkasan\` VARCHAR(300) NULL,
+          \`isi_sop\` LONGTEXT NOT NULL,
+          \`lampiran\` VARCHAR(255) NULL,
+          \`urutan\` INT NOT NULL DEFAULT 1,
+          \`status\` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+          \`created_by\` INT NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`prestasi_siswa\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`siswa_id\` INT NULL,
+          \`nama_siswa\` VARCHAR(120) NOT NULL,
+          \`program_jenjang\` VARCHAR(80) NOT NULL,
+          \`judul_prestasi\` VARCHAR(200) NOT NULL,
+          \`tingkat\` VARCHAR(80) NOT NULL DEFAULT 'Sekolah',
+          \`tanggal\` DATE NOT NULL,
+          \`keterangan\` TEXT NULL,
+          \`foto\` VARCHAR(255) NULL,
+          \`created_by\` INT NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (\`siswa_id\`) REFERENCES \`siswa\`(\`id\`) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`testimoni_ortu\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`nama_ortu\` VARCHAR(120) NOT NULL,
+          \`nama_siswa\` VARCHAR(120) NOT NULL,
+          \`program_jenjang\` VARCHAR(80) NULL,
+          \`sumber\` ENUM('Reguler', 'Trial Class') NOT NULL DEFAULT 'Reguler',
+          \`rating\` TINYINT NOT NULL DEFAULT 5,
+          \`isi_testimoni\` TEXT NOT NULL,
+          \`tanggal\` DATE NOT NULL,
+          \`status_tampil\` ENUM('aktif', 'arsip') NOT NULL DEFAULT 'aktif',
+          \`created_by\` INT NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`catatan_rapat\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`judul_rapat\` VARCHAR(160) NOT NULL,
+          \`tanggal_rapat\` DATE NOT NULL,
+          \`bulan\` TINYINT NOT NULL,
+          \`tahun\` SMALLINT NOT NULL,
+          \`pimpinan_rapat\` VARCHAR(120) NOT NULL,
+          \`peserta\` TEXT NULL,
+          \`agenda\` TEXT NOT NULL,
+          \`hasil_keputusan\` LONGTEXT NOT NULL,
+          \`tindak_lanjut\` TEXT NULL,
+          \`status\` ENUM('draft', 'final') NOT NULL DEFAULT 'final',
+          \`created_by\` INT NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`materi_bank_soal\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`judul\` VARCHAR(160) NOT NULL,
+          \`jenis\` ENUM('Materi Ajar', 'Bank Soal', 'Modul Latihan') NOT NULL DEFAULT 'Materi Ajar',
+          \`jenjang\` VARCHAR(50) NOT NULL DEFAULT 'SD',
+          \`mata_pelajaran\` VARCHAR(100) NOT NULL,
+          \`tingkat_kesulitan\` ENUM('Dasar', 'Menengah', 'Lanjut') NOT NULL DEFAULT 'Dasar',
+          \`deskripsi\` TEXT NULL,
+          \`konten_ringkas\` LONGTEXT NULL,
+          \`file_url\` VARCHAR(255) NULL,
+          \`guru_id\` INT NULL,
+          \`pembuat_nama\` VARCHAR(120) NOT NULL,
+          \`status_review\` ENUM('menunggu_review', 'disetujui', 'revisi') NOT NULL DEFAULT 'menunggu_review',
+          \`catatan_admin\` TEXT NULL,
+          \`direview_oleh\` VARCHAR(120) NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`trial_class\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`nama_siswa\` VARCHAR(120) NOT NULL,
+          \`kelas_saat_ini\` VARCHAR(50) NOT NULL,
+          \`sekolah\` VARCHAR(120) NOT NULL,
+          \`nama_ortu\` VARCHAR(120) NULL,
+          \`no_hp_ortu\` VARCHAR(25) NOT NULL,
+          \`program_minat\` VARCHAR(100) NOT NULL DEFAULT 'Baca Tulis AHE',
+          \`semester\` TINYINT NOT NULL DEFAULT 1,
+          \`tahun\` SMALLINT NOT NULL,
+          \`tanggal_pelaksanaan\` DATE NOT NULL,
+          \`jam_pelaksanaan\` VARCHAR(50) NOT NULL DEFAULT '09:00 - 10:30',
+          \`status_kehadiran\` ENUM('terdaftar', 'hadir', 'tidak_hadir', 'lanjut_daftar') NOT NULL DEFAULT 'terdaftar',
+          \`catatan_testimoni_ortu\` TEXT NULL,
+          \`rating_ortu\` TINYINT NULL,
+          \`created_by\` INT NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`jadwal_pengganti\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`siswa_id\` INT NOT NULL,
+          \`kelas_id\` INT NULL,
+          \`guru_id\` INT NULL,
+          \`tanggal_asal\` DATE NOT NULL,
+          \`hari_asal\` VARCHAR(30) NULL,
+          \`alasan_tidak_masuk\` VARCHAR(255) NULL,
+          \`tanggal_pengganti\` DATE NOT NULL,
+          \`hari_pengganti\` VARCHAR(30) NULL,
+          \`jam_mulai\` TIME NOT NULL,
+          \`jam_selesai\` TIME NOT NULL,
+          \`ruangan\` VARCHAR(50) NULL,
+          \`status_kehadiran\` ENUM('terjadwal', 'hadir', 'tidak_hadir', 'batal') NOT NULL DEFAULT 'terjadwal',
+          \`catatan\` TEXT NULL,
+          \`created_by\` INT NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (\`siswa_id\`) REFERENCES \`siswa\`(\`id\`) ON DELETE CASCADE,
+          FOREIGN KEY (\`kelas_id\`) REFERENCES \`kelas\`(\`id\`) ON DELETE SET NULL,
+          FOREIGN KEY (\`guru_id\`) REFERENCES \`karyawan_guru\`(\`id\`) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+    } catch (err) {
+      console.error('[Auto-Migration Warning]', err.message);
+    }
+  })();
+  return schemaReadyPromise;
+}
+
+app.use('/api', async (_req, _res, next) => {
+  await ensureSchemaUpToDate();
+  next();
+});
+
 // =====================================================================
 // UPLOAD CONFIGURATION (MULTER)
 // =====================================================================
@@ -5018,5 +5199,6 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, () => {
+  ensureSchemaUpToDate();
   console.log(`Rumah Belajar Anak Hebat API berjalan di http://localhost:${PORT}`);
 });
