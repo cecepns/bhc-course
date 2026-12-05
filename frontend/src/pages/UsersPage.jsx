@@ -7,7 +7,7 @@ import { DataTable } from '@/components/DataTable';
 import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
-import { FormField, inputClass } from '@/components/FormField';
+import { FormField, PasswordInput, inputClass } from '@/components/FormField';
 import { AppSelect } from '@/components/AppSelect';
 import { useAuth } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -196,7 +196,7 @@ export function UsersPage() {
               <input type="text" className={inputClass} value={form.no_hp} onChange={(e) => setForm((f) => ({ ...f, no_hp: e.target.value }))} />
             </FormField>
             <FormField label={editing ? 'Password Baru (Opsional)' : 'Password'} required={!editing}>
-              <input type="password" className={inputClass} value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} required={!editing} />
+              <PasswordInput value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} required={!editing} />
             </FormField>
             <FormField label="Status">
               <AppSelect
@@ -253,7 +253,7 @@ export function ProfilPage() {
           <input type="text" className={inputClass} value={form.no_hp} onChange={(e) => setForm((f) => ({ ...f, no_hp: e.target.value }))} />
         </FormField>
         <FormField label="Ganti Password (Opsional)">
-          <input type="password" placeholder="Kosongkan jika tidak ingin mengubah" className={inputClass} value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
+          <PasswordInput placeholder="Kosongkan jika tidak ingin mengubah" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
         </FormField>
         <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold">
           {saving ? 'Menyimpan...' : 'Simpan Profil'}

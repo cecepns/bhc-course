@@ -7,7 +7,7 @@ import { DataTable } from '@/components/DataTable';
 import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
-import { FormField, inputClass } from '@/components/FormField';
+import { FormField, PasswordInput, inputClass } from '@/components/FormField';
 import { AppSelect } from '@/components/AppSelect';
 import { AppDatePicker } from '@/components/AppDatePicker';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -308,10 +308,8 @@ export function GuruPage() {
                 />
               </FormField>
               <FormField label="Password Awal">
-                <input
-                  type="password"
+                <PasswordInput
                   placeholder="Default: guru123"
-                  className={inputClass}
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                 />

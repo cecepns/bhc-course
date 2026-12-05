@@ -1211,7 +1211,23 @@ app.delete(
   authMiddleware,
   requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
-    await pool.query('DELETE FROM program WHERE id = ?', [Number(req.params.id)]);
+    const id = Number(req.params.id);
+    const [[kelasRef]] = await pool.query('SELECT COUNT(*) AS cnt FROM kelas WHERE program_id = ?', [id]);
+    const [[siswaRef]] = await pool.query('SELECT COUNT(*) AS cnt FROM siswa WHERE program_id = ?', [id]);
+    const kelasCnt = Number(kelasRef?.cnt || 0);
+    const siswaCnt = Number(siswaRef?.cnt || 0);
+
+    if (kelasCnt > 0 || siswaCnt > 0) {
+      const usedBy = [];
+      if (kelasCnt > 0) usedBy.push(`${kelasCnt} data kelas`);
+      if (siswaCnt > 0) usedBy.push(`${siswaCnt} data siswa`);
+      return res.status(409).json({
+        success: false,
+        message: `Program tidak dapat dihapus karena masih digunakan oleh ${usedBy.join(' dan ')}. Silakan edit program ini atau hapus/pindahkan kelas & siswa terkait terlebih dahulu.`,
+      });
+    }
+
+    await pool.query('DELETE FROM program WHERE id = ?', [id]);
     res.json({ success: true, message: 'Program berhasil dihapus' });
   })
 );
@@ -3205,7 +3221,16 @@ app.delete(
   authMiddleware,
   requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
-    await pool.query('DELETE FROM paket_spp WHERE id = ?', [Number(req.params.id)]);
+    const id = Number(req.params.id);
+    const [[refRow]] = await pool.query('SELECT COUNT(*) AS cnt FROM langganan_paket_siswa WHERE paket_id = ?', [id]);
+    const refCnt = Number(refRow?.cnt || 0);
+    if (refCnt > 0) {
+      return res.status(409).json({
+        success: false,
+        message: `Paket SPP tidak dapat dihapus karena masih digunakan oleh ${refCnt} langganan siswa. Anda dapat mengedit atau menonaktifkan paket ini.`,
+      });
+    }
+    await pool.query('DELETE FROM paket_spp WHERE id = ?', [id]);
     res.json({ success: true, message: 'Paket SPP dihapus' });
   })
 );
@@ -5411,6 +5436,17 @@ app.use((err, _req, res, _next) => {
   console.error('[API Error]', err);
   if (err.code === 'ER_DUP_ENTRY') {
     return res.status(409).json({ success: false, message: 'Data duplikat terdeteksi (kode/username sudah ada)' });
+  }
+  if (
+    err.code === 'ER_ROW_IS_REFERENCED_2' ||
+    err.code === 'ER_ROW_IS_REFERENCED' ||
+    err.errno === 1451 ||
+    err.errno === 1217
+  ) {
+    return res.status(409).json({
+      success: false,
+      message: 'Data tidak dapat dihapus karena masih terhubung dengan data lain (kelas/siswa/transaksi). Silakan edit atau nonaktifkan data ini.',
+    });
   }
   res.status(err.status || 500).json({
     success: false,
