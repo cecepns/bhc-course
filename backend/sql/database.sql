@@ -11,6 +11,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `jadwal_pengganti`;
 DROP TABLE IF EXISTS `jenjang_mapel`;
+DROP TABLE IF EXISTS `kategori_program`;
 DROP TABLE IF EXISTS `trial_class`;
 DROP TABLE IF EXISTS `materi_bank_soal`;
 DROP TABLE IF EXISTS `catatan_rapat`;
@@ -89,12 +90,25 @@ CREATE TABLE `jenjang_mapel` (
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 3a. Tabel Master Kategori Program & Kelas
+CREATE TABLE `kategori_program` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `kode` VARCHAR(50) NOT NULL UNIQUE,
+  `nama` VARCHAR(80) NOT NULL,
+  `kapasitas_default` INT NOT NULL DEFAULT 5,
+  `deskripsi` VARCHAR(255) NULL,
+  `urutan` INT NOT NULL DEFAULT 1,
+  `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 3b. Tabel Program / Mata Pelajaran & Master Biaya
 CREATE TABLE `program` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
   `kode` VARCHAR(30) NOT NULL UNIQUE,
   `nama_program` VARCHAR(120) NOT NULL,
-  `kategori` ENUM('baca', 'bimbel') NOT NULL DEFAULT 'baca',
+  `kategori` VARCHAR(50) NOT NULL DEFAULT 'baca',
   `jenjang` VARCHAR(50) NOT NULL DEFAULT 'TK-SD',
   `kapasitas_default` INT NOT NULL DEFAULT 5,
   `biaya_daftar` DECIMAL(12,2) NOT NULL DEFAULT 150000.00,
@@ -110,7 +124,7 @@ CREATE TABLE `kelas` (
   `nama_kelas` VARCHAR(100) NOT NULL,
   `program_id` INT NOT NULL,
   `guru_id` INT NULL,
-  `kategori` ENUM('baca', 'bimbel') NOT NULL DEFAULT 'baca',
+  `kategori` VARCHAR(50) NOT NULL DEFAULT 'baca',
   `kapasitas_maksimal` INT NOT NULL DEFAULT 5,
   `hari` VARCHAR(80) NOT NULL,
   `jam_mulai` TIME NOT NULL,
@@ -606,6 +620,10 @@ INSERT INTO `karyawan_guru` (`id`, `user_id`, `nip`, `nama`, `jabatan`, `no_hp`,
 (1, 3, 'GRU-001', 'Kak Sinta Permata', 'Guru Kelas Baca AHE', '6281234567802', 'Jl. Melati No. 12', 'per_pertemuan', 35000.00, '2025-03-01', 'aktif'),
 (2, 4, 'GRU-002', 'Kak Bagas Pratama', 'Guru Bimbel SD', '6281234567803', 'Jl. Kenanga No. 8', 'harian', 85000.00, '2025-06-15', 'aktif'),
 (3, NULL, 'GRU-003', 'Kak Nadya Putri', 'Guru Kelas Baca & Calistung', '6281234567804', 'Jl. Anggrek No. 5', 'per_pertemuan', 35000.00, '2026-01-10', 'aktif');
+
+INSERT INTO `kategori_program` (`kode`, `nama`, `kapasitas_default`, `deskripsi`, `urutan`, `status`) VALUES
+('baca', 'Kelas Baca', 5, 'Kelas membaca / calistung (kapasitas default 5 siswa)', 1, 'aktif'),
+('bimbel', 'Kelas Bimbel', 8, 'Kelas bimbingan belajar reguler (kapasitas default 8 siswa)', 2, 'aktif');
 
 INSERT INTO `jenjang_mapel` (`nama`, `tipe`, `deskripsi`, `urutan`, `status`) VALUES
 ('TK', 'jenjang', 'Pendidikan Anak Usia Dini / Taman Kanak-Kanak', 1, 'aktif'),

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Trash2, BookMarked } from 'lucide-react';
+import { Plus, Pencil, Trash2, BookMarked, Tags } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -11,6 +11,7 @@ import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect } from '@/components/AppSelect';
 import { useJenjangMapel } from '@/hooks/useJenjangMapel';
+import { useKategoriProgram } from '@/hooks/useKategoriProgram';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
@@ -30,6 +31,7 @@ const INITIAL_FORM = {
 
 export function ProgramPage() {
   const { jenjangMapelOptions, jenjangMapelFilterOptions } = useJenjangMapel();
+  const { kategoriOptions, kategoriFilterOptions, getKapasitasDefault, getKategoriLabel } = useKategoriProgram();
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -37,6 +39,7 @@ export function ProgramPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
   const [jenjangFilter, setJenjangFilter] = useState('');
+  const [kategoriFilter, setKategoriFilter] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -53,6 +56,7 @@ export function ProgramPage() {
           limit,
           search: debouncedSearch,
           jenjang: jenjangFilter,
+          kategori: kategoriFilter,
         });
         setRows(res.data || []);
         setPagination(res.pagination);
@@ -62,12 +66,12 @@ export function ProgramPage() {
         setLoading(false);
       }
     },
-    [debouncedSearch, jenjangFilter, pagination.limit]
+    [debouncedSearch, jenjangFilter, kategoriFilter, pagination.limit]
   );
 
   useEffect(() => {
     fetchList(1, pagination.limit);
-  }, [debouncedSearch, jenjangFilter]);
+  }, [debouncedSearch, jenjangFilter, kategoriFilter]);
 
   const openCreate = () => {
     setEditing(null);
@@ -138,7 +142,7 @@ export function ProgramPage() {
         </div>
       ),
     },
-    { key: 'kategori', label: 'Kategori', render: (r) => <StatusBadge status={r.kategori} /> },
+    { key: 'kategori', label: 'Kategori', render: (r) => <StatusBadge status={r.kategori} label={getKategoriLabel(r.kategori)} /> },
     {
       key: 'jenjang',
       label: 'Jenjang / Mapel',
@@ -189,6 +193,13 @@ export function ProgramPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              to="/master/kategori"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+            >
+              <Tags className="w-4 h-4 text-[#EA580C]" />
+              Kelola Kategori
+            </Link>
+            <Link
               to="/master/jenjang-mapel"
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
             >
@@ -217,8 +228,13 @@ export function ProgramPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Cari kode atau nama program..."
         filters={
-          <div className="w-48">
-            <AppSelect options={jenjangMapelFilterOptions} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-48">
+              <AppSelect options={kategoriFilterOptions} value={kategoriFilter} onChange={(val) => setKategoriFilter(val)} />
+            </div>
+            <div className="w-48">
+              <AppSelect options={jenjangMapelFilterOptions} value={jenjangFilter} onChange={(val) => setJenjangFilter(val)} />
+            </div>
           </div>
         }
         pagination={pagination}
@@ -245,13 +261,10 @@ export function ProgramPage() {
                   setForm((f) => ({
                     ...f,
                     kategori: val,
-                    kapasitas_default: val === 'baca' ? 5 : 8,
+                    kapasitas_default: getKapasitasDefault(val),
                   }))
                 }
-                options={[
-                  { value: 'baca', label: 'Kelas Baca (Maks 5)' },
-                  { value: 'bimbel', label: 'Kelas Bimbel (Maks 8)' },
-                ]}
+                options={kategoriOptions}
               />
             </FormField>
           </div>

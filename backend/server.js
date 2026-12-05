@@ -254,6 +254,40 @@ function ensureSchemaUpToDate() {
            ('Baca Tulis', 'mapel', 'Membaca, Menulis & Calistung Dasar', 9, 'aktif')`
         );
       }
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`kategori_program\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`kode\` VARCHAR(50) NOT NULL UNIQUE,
+          \`nama\` VARCHAR(80) NOT NULL,
+          \`kapasitas_default\` INT NOT NULL DEFAULT 5,
+          \`deskripsi\` VARCHAR(255) NULL,
+          \`urutan\` INT NOT NULL DEFAULT 1,
+          \`status\` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      const [[kpCount]] = await pool.query('SELECT COUNT(*) AS total FROM kategori_program');
+      if (Number(kpCount.total) === 0) {
+        await pool.query(
+          `INSERT IGNORE INTO kategori_program (kode, nama, kapasitas_default, deskripsi, urutan, status) VALUES
+           ('baca', 'Kelas Baca', 5, 'Kelas membaca / calistung (kapasitas default 5 siswa)', 1, 'aktif'),
+           ('bimbel', 'Kelas Bimbel', 8, 'Kelas bimbingan belajar reguler (kapasitas default 8 siswa)', 2, 'aktif')`
+        );
+      }
+
+      for (const tbl of ['program', 'kelas']) {
+        const [colRows] = await pool.query(
+          `SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'kategori'`,
+          [tbl]
+        );
+        if (colRows[0] && String(colRows[0].DATA_TYPE).toLowerCase() === 'enum') {
+          await pool.query(`ALTER TABLE \`${tbl}\` MODIFY COLUMN \`kategori\` VARCHAR(50) NOT NULL DEFAULT 'baca'`);
+        }
+      }
     } catch (err) {
       console.error('[Auto-Migration Warning]', err.message);
     }
@@ -1154,6 +1188,16 @@ app.get(
   })
 );
 
+async function resolveKategoriKapasitas(rawKategori, rawKapasitas) {
+  const kategori = sanitizeStr(rawKategori, 50).toLowerCase() || 'baca';
+  let kapasitas = Number(rawKapasitas);
+  if (!kapasitas || kapasitas <= 0) {
+    const [katRows] = await pool.query('SELECT kapasitas_default FROM kategori_program WHERE kode = ? LIMIT 1', [kategori]);
+    kapasitas = Number(katRows[0]?.kapasitas_default) || (kategori === 'bimbel' ? 8 : 5);
+  }
+  return { kategori, kapasitas };
+}
+
 app.post(
   '/api/program',
   authMiddleware,
@@ -1161,9 +1205,8 @@ app.post(
   asyncHandler(async (req, res) => {
     const kode = sanitizeStr(req.body.kode, 30).toUpperCase();
     const nama_program = sanitizeStr(req.body.nama_program, 120);
-    const kategori = req.body.kategori === 'bimbel' ? 'bimbel' : 'baca';
+    const { kategori, kapasitas: kapasitas_default } = await resolveKategoriKapasitas(req.body.kategori, req.body.kapasitas_default);
     const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
-    const kapasitas_default = Number(req.body.kapasitas_default) || (kategori === 'baca' ? 5 : 8);
     const biaya_daftar = Number(req.body.biaya_daftar) || 0;
     const biaya_spp = Number(req.body.biaya_spp) || 0;
     const deskripsi = sanitizeStr(req.body.deskripsi, 300);
@@ -1189,9 +1232,8 @@ app.put(
     const id = Number(req.params.id);
     const kode = sanitizeStr(req.body.kode, 30).toUpperCase();
     const nama_program = sanitizeStr(req.body.nama_program, 120);
-    const kategori = req.body.kategori === 'bimbel' ? 'bimbel' : 'baca';
+    const { kategori, kapasitas: kapasitas_default } = await resolveKategoriKapasitas(req.body.kategori, req.body.kapasitas_default);
     const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
-    const kapasitas_default = Number(req.body.kapasitas_default) || (kategori === 'baca' ? 5 : 8);
     const biaya_daftar = Number(req.body.biaya_daftar) || 0;
     const biaya_spp = Number(req.body.biaya_spp) || 0;
     const deskripsi = sanitizeStr(req.body.deskripsi, 300);
@@ -1366,6 +1408,167 @@ app.delete(
 );
 
 // =====================================================================
+// MASTER DATA: KATEGORI PROGRAM & KELAS
+// =====================================================================
+app.get(
+  '/api/kategori-program',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { page, limit, offset, search, sortBy, sortOrder } = parsePagination(
+      req.query,
+      ['id', 'kode', 'nama', 'kapasitas_default', 'urutan', 'status'],
+      'urutan'
+    );
+    const orderDir = req.query.sortOrder ? sortOrder : 'ASC';
+    const where = ['1=1'];
+    const params = [];
+
+    if (search) {
+      where.push('(kode LIKE ? OR nama LIKE ? OR deskripsi LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    if (req.query.status && ['aktif', 'nonaktif'].includes(req.query.status)) {
+      where.push('status = ?');
+      params.push(req.query.status);
+    }
+
+    const whereSql = where.join(' AND ');
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM kategori_program WHERE ${whereSql}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM kategori_program WHERE ${whereSql} ORDER BY ${sortBy} ${orderDir}, id ASC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    sendPaginated(res, rows, countRow.total, page, limit);
+  })
+);
+
+app.post(
+  '/api/kategori-program',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const nama = sanitizeStr(req.body.nama, 80);
+    const rawKode = sanitizeStr(req.body.kode || nama, 50);
+    const kode = rawKode
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 50);
+    const kapasitas_default = Math.max(1, Number(req.body.kapasitas_default) || 5);
+    const deskripsi = sanitizeStr(req.body.deskripsi, 255);
+    const urutan = Math.max(1, Number(req.body.urutan) || 1);
+    const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
+
+    if (!nama || !kode) {
+      return res.status(400).json({ success: false, message: 'Nama dan kode kategori wajib diisi' });
+    }
+
+    const [dup] = await pool.query(
+      'SELECT id FROM kategori_program WHERE LOWER(kode) = LOWER(?) OR LOWER(nama) = LOWER(?)',
+      [kode, nama]
+    );
+    if (dup.length > 0) {
+      return res.status(409).json({ success: false, message: 'Kode atau nama kategori sudah ada' });
+    }
+
+    const [result] = await pool.query(
+      'INSERT INTO kategori_program (kode, nama, kapasitas_default, deskripsi, urutan, status) VALUES (?, ?, ?, ?, ?, ?)',
+      [kode, nama, kapasitas_default, deskripsi || null, urutan, status]
+    );
+
+    await writeLog(req.user, 'TAMBAH_KATEGORI', `Menambah kategori: ${nama} (${kode})`);
+    res.status(201).json({
+      success: true,
+      message: 'Kategori berhasil ditambahkan',
+      data: { id: result.insertId, kode, nama, kapasitas_default, deskripsi, urutan, status },
+    });
+  })
+);
+
+app.put(
+  '/api/kategori-program/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existingRows] = await pool.query('SELECT * FROM kategori_program WHERE id = ?', [id]);
+    if (existingRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan' });
+    }
+    const oldKode = existingRows[0].kode;
+
+    const nama = sanitizeStr(req.body.nama, 80);
+    const rawKode = sanitizeStr(req.body.kode || oldKode, 50);
+    const kode = rawKode
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 50);
+    const kapasitas_default = Math.max(1, Number(req.body.kapasitas_default) || 5);
+    const deskripsi = sanitizeStr(req.body.deskripsi, 255);
+    const urutan = Math.max(1, Number(req.body.urutan) || 1);
+    const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
+
+    if (!nama || !kode) {
+      return res.status(400).json({ success: false, message: 'Nama dan kode kategori wajib diisi' });
+    }
+
+    const [dup] = await pool.query(
+      'SELECT id FROM kategori_program WHERE (LOWER(kode) = LOWER(?) OR LOWER(nama) = LOWER(?)) AND id != ?',
+      [kode, nama, id]
+    );
+    if (dup.length > 0) {
+      return res.status(409).json({ success: false, message: 'Kode atau nama kategori sudah digunakan' });
+    }
+
+    await pool.query(
+      'UPDATE kategori_program SET kode = ?, nama = ?, kapasitas_default = ?, deskripsi = ?, urutan = ?, status = ? WHERE id = ?',
+      [kode, nama, kapasitas_default, deskripsi || null, urutan, status, id]
+    );
+
+    if (oldKode !== kode) {
+      await pool.query('UPDATE program SET kategori = ? WHERE kategori = ?', [kode, oldKode]);
+      await pool.query('UPDATE kelas SET kategori = ? WHERE kategori = ?', [kode, oldKode]);
+    }
+
+    await writeLog(req.user, 'EDIT_KATEGORI', `Mengubah kategori: ${existingRows[0].nama} -> ${nama}`);
+    res.json({ success: true, message: 'Kategori berhasil diperbarui' });
+  })
+);
+
+app.delete(
+  '/api/kategori-program/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existingRows] = await pool.query('SELECT * FROM kategori_program WHERE id = ?', [id]);
+    if (existingRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan' });
+    }
+    const kode = existingRows[0].kode;
+    const [[progRef]] = await pool.query('SELECT COUNT(*) AS cnt FROM program WHERE kategori = ?', [kode]);
+    const [[kelasRef]] = await pool.query('SELECT COUNT(*) AS cnt FROM kelas WHERE kategori = ?', [kode]);
+    const progCnt = Number(progRef?.cnt || 0);
+    const kelasCnt = Number(kelasRef?.cnt || 0);
+
+    if (progCnt > 0 || kelasCnt > 0) {
+      const usedBy = [];
+      if (progCnt > 0) usedBy.push(`${progCnt} program`);
+      if (kelasCnt > 0) usedBy.push(`${kelasCnt} kelas`);
+      return res.status(409).json({
+        success: false,
+        message: `Kategori tidak dapat dihapus karena masih dipakai oleh ${usedBy.join(' dan ')}. Silakan edit kategori atau ubah program/kelas terkait terlebih dahulu.`,
+      });
+    }
+
+    await pool.query('DELETE FROM kategori_program WHERE id = ?', [id]);
+    await writeLog(req.user, 'HAPUS_KATEGORI', `Menghapus kategori: ${existingRows[0].nama}`);
+    res.json({ success: true, message: 'Kategori berhasil dihapus' });
+  })
+);
+
+// =====================================================================
 // KELAS & JADWAL SISWA (KAPASITAS: BACA MAX 5, BIMBEL MAX 8)
 // =====================================================================
 app.get(
@@ -1437,8 +1640,10 @@ app.post(
     const nama_kelas = sanitizeStr(req.body.nama_kelas, 100);
     const program_id = Number(req.body.program_id);
     const guru_id = req.body.guru_id ? Number(req.body.guru_id) : null;
-    const kategori = req.body.kategori === 'bimbel' ? 'bimbel' : 'baca';
-    const kapasitas_maksimal = Number(req.body.kapasitas_maksimal) || (kategori === 'baca' ? 5 : 8);
+    const { kategori, kapasitas: kapasitas_maksimal } = await resolveKategoriKapasitas(
+      req.body.kategori,
+      req.body.kapasitas_maksimal
+    );
     const hari = sanitizeStr(req.body.hari, 80);
     const jam_mulai = req.body.jam_mulai;
     const jam_selesai = req.body.jam_selesai;
@@ -1466,8 +1671,10 @@ app.put(
     const nama_kelas = sanitizeStr(req.body.nama_kelas, 100);
     const program_id = Number(req.body.program_id);
     const guru_id = req.body.guru_id ? Number(req.body.guru_id) : null;
-    const kategori = req.body.kategori === 'bimbel' ? 'bimbel' : 'baca';
-    const kapasitas_maksimal = Number(req.body.kapasitas_maksimal) || (kategori === 'baca' ? 5 : 8);
+    const { kategori, kapasitas: kapasitas_maksimal } = await resolveKategoriKapasitas(
+      req.body.kategori,
+      req.body.kapasitas_maksimal
+    );
     const hari = sanitizeStr(req.body.hari, 80);
     const jam_mulai = req.body.jam_mulai;
     const jam_selesai = req.body.jam_selesai;

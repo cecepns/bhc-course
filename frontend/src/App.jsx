@@ -9,6 +9,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { SiswaPage } from '@/pages/master/SiswaPage';
 import { GuruPage } from '@/pages/master/GuruPage';
 import { ProgramPage } from '@/pages/master/ProgramPage';
+import { KategoriPage } from '@/pages/master/KategoriPage';
 import { JenjangMapelPage } from '@/pages/master/JenjangMapelPage';
 import { AbsensiGuruAdminPage } from '@/pages/master/AbsensiGuruAdminPage';
 import { HariLiburPage, IzinGuruAdminPage } from '@/pages/master/IzinLiburPage';
@@ -88,6 +89,7 @@ export default function App() {
           <Route path="/master/absensi-guru" element={<ProtectedRoute roles={['owner', 'admin']}><AbsensiGuruAdminPage /></ProtectedRoute>} />
           <Route path="/master/izin-guru" element={<ProtectedRoute roles={['owner', 'admin']}><IzinGuruAdminPage /></ProtectedRoute>} />
           <Route path="/master/program" element={<ProtectedRoute roles={['owner', 'admin']}><ProgramPage /></ProtectedRoute>} />
+          <Route path="/master/kategori" element={<ProtectedRoute roles={['owner', 'admin']}><KategoriPage /></ProtectedRoute>} />
           <Route path="/master/jenjang-mapel" element={<ProtectedRoute roles={['owner', 'admin']}><JenjangMapelPage /></ProtectedRoute>} />
           <Route path="/master/hari-libur" element={<ProtectedRoute roles={['owner', 'admin']}><HariLiburPage /></ProtectedRoute>} />
 

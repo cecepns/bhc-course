@@ -9,12 +9,14 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField } from '@/components/FormField';
 import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
+import { useKategoriProgram } from '@/hooks/useKategoriProgram';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost } from '@/utils/request';
 import { formatJam } from '@/utils/format';
 
 export function JadwalKelasKosongPage() {
+  const { kategoriFilterOptions, getKategoriLabel } = useKategoriProgram();
   const [tab, setTab] = useState('slot'); // 'slot' | 'jadwal'
   const [kelasList, setKelasList] = useState([]);
   const [loadingKelas, setLoadingKelas] = useState(true);
@@ -129,7 +131,7 @@ export function JadwalKelasKosongPage() {
       render: (r) => (
         <div>
           <p className="font-medium text-slate-800">{r.nama_kelas}</p>
-          <StatusBadge status={r.kategori} />
+          <StatusBadge status={r.kategori} label={getKategoriLabel(r.kategori)} />
         </div>
       ),
     },
@@ -219,11 +221,7 @@ export function JadwalKelasKosongPage() {
             <AppSelect
               value={kategoriFilter}
               onChange={(val) => setKategoriFilter(val)}
-              options={[
-                { value: '', label: 'Semua Kategori' },
-                { value: 'baca', label: 'Kelas Baca (Maks 5)' },
-                { value: 'bimbel', label: 'Kelas Bimbel (Maks 8)' },
-              ]}
+              options={kategoriFilterOptions}
             />
           </div>
           {tab === 'slot' && (
@@ -264,7 +262,7 @@ export function JadwalKelasKosongPage() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <StatusBadge status={k.kategori} />
+                        <StatusBadge status={k.kategori} label={getKategoriLabel(k.kategori)} />
                         <h3 className="text-base font-bold text-slate-900 mt-2">{k.nama_kelas}</h3>
                         <p className="text-xs text-slate-500">{k.nama_program}</p>
                       </div>

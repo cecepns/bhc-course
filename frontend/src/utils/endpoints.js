@@ -18,6 +18,10 @@ export const API_ENDPOINTS = {
     LIST: '/program',
     DETAIL: (id) => `/program/${id}`,
   },
+  KATEGORI_PROGRAM: {
+    LIST: '/kategori-program',
+    DETAIL: (id) => `/kategori-program/${id}`,
+  },
   JENJANG_MAPEL: {
     LIST: '/jenjang-mapel',
     DETAIL: (id) => `/jenjang-mapel/${id}`,

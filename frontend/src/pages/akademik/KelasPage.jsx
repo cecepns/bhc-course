@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
+import { useKategoriProgram } from '@/hooks/useKategoriProgram';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
@@ -28,6 +29,7 @@ const INITIAL_FORM = {
 };
 
 export function KelasPage() {
+  const { kategoriOptions, getKapasitasDefault, getKategoriLabel } = useKategoriProgram();
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -132,7 +134,7 @@ export function KelasPage() {
         </div>
       ),
     },
-    { key: 'kategori', label: 'Kategori', render: (r) => <StatusBadge status={r.kategori} /> },
+    { key: 'kategori', label: 'Kategori', render: (r) => <StatusBadge status={r.kategori} label={getKategoriLabel(r.kategori)} /> },
     {
       key: 'kapasitas',
       label: 'Terisi / Maks',
@@ -241,7 +243,7 @@ export function KelasPage() {
                     ...f,
                     program_id: val,
                     kategori: prog?.kategori || f.kategori,
-                    kapasitas_maksimal: prog?.kapasitas_default || (prog?.kategori === 'bimbel' ? 8 : 5),
+                    kapasitas_maksimal: prog?.kapasitas_default || getKapasitasDefault(prog?.kategori || f.kategori),
                   }))
                 }
               />
@@ -253,13 +255,10 @@ export function KelasPage() {
                   setForm((f) => ({
                     ...f,
                     kategori: val,
-                    kapasitas_maksimal: val === 'baca' ? 5 : 8,
+                    kapasitas_maksimal: getKapasitasDefault(val),
                   }))
                 }
-                options={[
-                  { value: 'baca', label: 'Kelas Baca (Maks 5)' },
-                  { value: 'bimbel', label: 'Kelas Bimbel (Maks 8)' },
-                ]}
+                options={kategoriOptions}
               />
             </FormField>
             <FormField label="Kapasitas Maksimal" required>

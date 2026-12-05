@@ -36,6 +36,7 @@ import {
   Sparkles,
   NotebookPen,
   BookMarked,
+  Tags,
   Clock,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -118,6 +119,7 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
         { to: '/master/absensi-guru', label: 'Rekap Absensi Guru', icon: MapPin },
         { to: '/master/izin-guru', label: 'Pengajuan Izin Guru', icon: FileCheck2 },
         { to: '/master/program', label: 'Program & Biaya', icon: BookOpen },
+        { to: '/master/kategori', label: 'Kategori Program', icon: Tags },
         { to: '/master/jenjang-mapel', label: 'Jenjang & Mapel', icon: BookMarked },
         { to: '/master/hari-libur', label: 'Hari Libur', icon: CalendarDays },
       ],
