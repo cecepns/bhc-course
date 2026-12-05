@@ -288,6 +288,23 @@ function ensureSchemaUpToDate() {
           await pool.query(`ALTER TABLE \`${tbl}\` MODIFY COLUMN \`kategori\` VARCHAR(50) NOT NULL DEFAULT 'baca'`);
         }
       }
+
+      const [roleCols] = await pool.query(
+        `SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'role'`
+      );
+      if (roleCols[0] && !String(roleCols[0].COLUMN_TYPE).includes("'siswa'")) {
+        await pool.query(
+          "ALTER TABLE `users` MODIFY COLUMN `role` ENUM('owner', 'admin', 'guru', 'ortu', 'siswa') NOT NULL DEFAULT 'ortu'"
+        );
+      }
+
+      await ensureColumnsExist('siswa', [
+        { name: 'siswa_user_id', definition: '`siswa_user_id` INT NULL AFTER `ortu_user_id`' },
+        { name: 'jenjang_kelas', definition: '`jenjang_kelas` VARCHAR(50) NULL AFTER `siswa_user_id`' },
+        { name: 'program_pilihan_json', definition: '`program_pilihan_json` TEXT NULL AFTER `jenjang_kelas`' },
+        { name: 'catatan_pendaftaran', definition: '`catatan_pendaftaran` TEXT NULL AFTER `program_pilihan_json`' },
+      ]);
     } catch (err) {
       console.error('[Auto-Migration Warning]', err.message);
     }
@@ -496,6 +513,25 @@ app.post(
   })
 );
 
+app.get(
+  '/api/public/register-options',
+  asyncHandler(async (_req, res) => {
+    const [kategoris] = await pool.query(
+      "SELECT id, kode, nama, kapasitas_default, deskripsi FROM kategori_program WHERE status = 'aktif' ORDER BY urutan ASC, id ASC"
+    );
+    const [jenjangMapels] = await pool.query(
+      "SELECT id, nama, tipe, deskripsi FROM jenjang_mapel WHERE status = 'aktif' ORDER BY urutan ASC, id ASC"
+    );
+    const [programs] = await pool.query(
+      "SELECT id, kode, nama_program, kategori, jenjang, kapasitas_default, biaya_daftar, biaya_spp, deskripsi FROM program WHERE status = 'aktif' ORDER BY id ASC"
+    );
+    res.json({
+      success: true,
+      data: { kategoris, jenjangMapels, programs },
+    });
+  })
+);
+
 app.post(
   '/api/auth/register',
   asyncHandler(async (req, res) => {
@@ -504,7 +540,7 @@ app.post(
     const email = sanitizeStr(req.body.email, 120);
     const no_hp = sanitizeStr(req.body.no_hp, 25);
     const password = String(req.body.password || '');
-    const role = ['ortu', 'guru'].includes(req.body.role) ? req.body.role : 'ortu';
+    const role = ['siswa', 'ortu', 'guru'].includes(req.body.role) ? req.body.role : 'siswa';
 
     if (!nama || nama.length < 2) {
       return res.status(400).json({ success: false, message: 'Nama lengkap minimal 2 karakter' });
@@ -518,6 +554,9 @@ app.post(
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ success: false, message: 'Format email tidak valid' });
     }
+    if (!no_hp || no_hp.replace(/\D/g, '').length < 9) {
+      return res.status(400).json({ success: false, message: 'Nomor WhatsApp aktif wajib diisi dengan benar' });
+    }
     if (password.length < 6) {
       return res.status(400).json({ success: false, message: 'Password minimal 6 karakter' });
     }
@@ -527,17 +566,13 @@ app.post(
       return res.status(409).json({ success: false, message: 'Username sudah digunakan, silakan pilih yang lain' });
     }
 
-    const hash = await bcrypt.hash(password, 10);
-    const accountStatus = role === 'guru' ? 'nonaktif' : 'aktif';
-
-    const [result] = await pool.query(
-      'INSERT INTO users (nama, username, email, password_hash, role, no_hp, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [nama, username, email || null, hash, role, no_hp || null, accountStatus]
-    );
-
-    const newUserId = result.insertId;
-
     if (role === 'guru') {
+      const hash = await bcrypt.hash(password, 10);
+      const [result] = await pool.query(
+        'INSERT INTO users (nama, username, email, password_hash, role, no_hp, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [nama, username, email || null, hash, 'guru', no_hp || null, 'nonaktif']
+      );
+      const newUserId = result.insertId;
       const [[seq]] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM karyawan_guru');
       const nip = `GRU-${String(seq.nextId).padStart(3, '0')}`;
       await pool.query(
@@ -552,24 +587,104 @@ app.post(
         message: 'Pendaftaran akun Tentor berhasil dikirim! Silakan tunggu aktivasi oleh Owner atau Admin BHC COURSE.',
         data: {
           requiresApproval: true,
-          user: { id: newUserId, nama, username, email: email || null, role, no_hp: no_hp || null, status: accountStatus },
+          user: { id: newUserId, nama, username, email: email || null, role, no_hp: no_hp || null, status: 'nonaktif' },
         },
       });
     }
+
+    // Pendaftaran Siswa Baru (akun siswa mandiri atau akun orang tua)
+    const nama_siswa = role === 'siswa' ? nama : sanitizeStr(req.body.nama_siswa, 120);
+    const nama_panggilan = sanitizeStr(req.body.nama_panggilan, 60);
+    const jenjang_kelas = sanitizeStr(req.body.jenjang_kelas, 50);
+    const nama_ortu = role === 'ortu' ? nama : sanitizeStr(req.body.nama_ortu, 120) || `Wali ${nama}`;
+    const no_hp_ortu = sanitizeStr(req.body.no_hp_ortu, 25) || no_hp;
+    const alamat = sanitizeStr(req.body.alamat, 300);
+    const teman_sekelas = sanitizeStr(req.body.teman_sekelas, 300);
+    const rawIds = Array.isArray(req.body.program_ids) ? req.body.program_ids : [];
+    const programIds = [...new Set(rawIds.map((v) => Number(v)).filter((v) => v > 0))];
+
+    if (!nama_siswa || nama_siswa.length < 2) {
+      return res.status(400).json({ success: false, message: 'Nama lengkap siswa wajib diisi' });
+    }
+    if (!jenjang_kelas) {
+      return res.status(400).json({ success: false, message: 'Pilihan kelas siswa wajib dipilih' });
+    }
+    if (programIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'Pilih minimal 1 mapel / program yang akan diikuti' });
+    }
+
+    const [selectedPrograms] = await pool.query(
+      "SELECT id, kode, nama_program, kategori, jenjang, biaya_daftar, biaya_spp FROM program WHERE id IN (?) AND status = 'aktif'",
+      [programIds]
+    );
+    if (selectedPrograms.length === 0) {
+      return res.status(400).json({ success: false, message: 'Program / mapel yang dipilih tidak valid' });
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const [userRes] = await pool.query(
+      'INSERT INTO users (nama, username, email, password_hash, role, no_hp, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [nama, username, email || null, hash, role, no_hp, 'aktif']
+    );
+    const newUserId = userRes.insertId;
+
+    const totalSpp = selectedPrograms.reduce((acc, p) => acc + Number(p.biaya_spp || 0), 0);
+    const [[seq]] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM siswa');
+    const nis = `BHC-${new Date().getFullYear()}-${String(seq.nextId).padStart(3, '0')}`;
+    const today = new Date().toISOString().slice(0, 10);
+    const dayOfMonth = Math.min(28, Math.max(1, new Date().getDate()));
+    const programPilihanJson = JSON.stringify(
+      selectedPrograms.map((p) => ({
+        id: p.id,
+        kode: p.kode,
+        nama_program: p.nama_program,
+        kategori: p.kategori,
+        jenjang: p.jenjang,
+        biaya_daftar: Number(p.biaya_daftar || 0),
+        biaya_spp: Number(p.biaya_spp || 0),
+      }))
+    );
+
+    const [siswaRes] = await pool.query(
+      `INSERT INTO siswa
+       (nis, nama_siswa, nama_panggilan, jenis_kelamin, program_id, ortu_user_id, siswa_user_id, jenjang_kelas, program_pilihan_json, catatan_pendaftaran, nama_ortu, no_hp_ortu, alamat, tanggal_mulai, tanggal_jatuh_tempo, spp_nominal, status)
+       VALUES (?, ?, ?, 'L', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
+      [
+        nis,
+        nama_siswa,
+        nama_panggilan || null,
+        selectedPrograms[0].id,
+        role === 'ortu' ? newUserId : null,
+        role === 'siswa' ? newUserId : null,
+        jenjang_kelas,
+        programPilihanJson,
+        teman_sekelas || null,
+        nama_ortu,
+        no_hp_ortu,
+        alamat || null,
+        today,
+        dayOfMonth,
+        totalSpp,
+      ]
+    );
 
     const payload = {
       id: newUserId,
       nama,
       username,
-      role: 'ortu',
+      role,
       guru_id: null,
     };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-    await writeLog(payload, 'REGISTER', `${nama} berhasil mendaftar sebagai Orang Tua / Wali`);
+    await writeLog(
+      payload,
+      'REGISTER',
+      `${nama} (${role}) mendaftarkan siswa ${nama_siswa} (${jenjang_kelas}, ${selectedPrograms.length} mapel)`
+    );
 
     res.status(201).json({
       success: true,
-      message: 'Registrasi berhasil! Selamat datang di BHC COURSE',
+      message: `Pendaftaran ${nama_siswa} berhasil! Selamat datang di BHC COURSE`,
       data: {
         requiresApproval: false,
         token,
@@ -578,10 +693,17 @@ app.post(
           nama,
           username,
           email: email || null,
-          role: 'ortu',
-          no_hp: no_hp || null,
+          role,
+          no_hp,
           foto: null,
           guru_id: null,
+        },
+        siswa: {
+          id: siswaRes.insertId,
+          nis,
+          nama_siswa,
+          jenjang_kelas,
+          total_spp: totalSpp,
         },
       },
     });
@@ -682,6 +804,23 @@ app.get(
       [today]
     );
 
+    const [[pendapatanHarianRow]] = await pool.query(
+      `SELECT COALESCE(SUM(nominal), 0) AS total_pendapatan
+       FROM pembayaran
+       WHERE status = 'lunas' AND DATE(tanggal_bayar) = ?`,
+      [today]
+    );
+
+    const [[modulJualHarianRow]] = await pool.query(
+      `SELECT COALESCE(SUM(total_harga), 0) AS total_modul
+       FROM transaksi_modul
+       WHERE jenis = 'keluar' AND status_bayar = 'lunas' AND DATE(tanggal) = ?`,
+      [today]
+    );
+
+    const totalPendapatanHarian =
+      Number(pendapatanHarianRow.total_pendapatan) + Number(modulJualHarianRow.total_modul);
+
     const [[pendapatanRow]] = await pool.query(
       `SELECT COALESCE(SUM(nominal), 0) AS total_pendapatan
        FROM pembayaran
@@ -756,7 +895,8 @@ app.get(
           total_kelas: Number(kelasStats.total_kelas || 0),
           guru_hadir_hari_ini: Number(hadirToday.guru_hadir || 0),
           total_guru: Number(guruStats.total_guru || 0),
-          pendapatan_bulan: totalPendapatan,
+          pendapatan_hari_ini: totalPendapatanHarian,
+          pendapatan_bulan: req.user.role === 'owner' ? totalPendapatan : null,
           laba_bersih: ownerFinancial ? ownerFinancial.laba_bersih : null,
         },
         program_stats: programStats.map((r) => ({
@@ -1831,7 +1971,7 @@ app.get(
     const where = ['1=1'];
     const params = [];
 
-    if (req.user.role === 'ortu') {
+    if (req.user.role === 'ortu' || req.user.role === 'siswa') {
       const children = await getOrtuChildren(req.user.id);
       if (children.length === 0) return sendPaginated(res, [], 0, page, limit);
       where.push('jp.siswa_id IN (?)');
@@ -4514,8 +4654,8 @@ async function getOrtuChildren(userId) {
      LEFT JOIN program p ON p.id = s.program_id
      LEFT JOIN kelas k ON k.id = s.kelas_id
      LEFT JOIN karyawan_guru g ON g.id = k.guru_id
-     WHERE s.ortu_user_id = ? OR (? <> '' AND s.no_hp_ortu = ?)`,
-    [userId, hp, hp]
+     WHERE s.ortu_user_id = ? OR s.siswa_user_id = ? OR (? <> '' AND s.no_hp_ortu = ?)`,
+    [userId, userId, hp, hp]
   );
   return children;
 }
@@ -4523,7 +4663,7 @@ async function getOrtuChildren(userId) {
 app.get(
   '/api/ortu/dashboard',
   authMiddleware,
-  requireRole('ortu'),
+  requireRole('ortu', 'siswa'),
   asyncHandler(async (req, res) => {
     const children = await getOrtuChildren(req.user.id);
     if (children.length === 0) {
@@ -4615,7 +4755,7 @@ app.get(
 app.get(
   '/api/ortu/kehadiran',
   authMiddleware,
-  requireRole('ortu'),
+  requireRole('ortu', 'siswa'),
   asyncHandler(async (req, res) => {
     const children = await getOrtuChildren(req.user.id);
     const { page, limit, offset, search } = parsePagination(req.query, ['tanggal', 'id'], 'tanggal');
@@ -4668,7 +4808,7 @@ app.get(
 app.get(
   '/api/ortu/pembayaran',
   authMiddleware,
-  requireRole('ortu'),
+  requireRole('ortu', 'siswa'),
   asyncHandler(async (req, res) => {
     const children = await getOrtuChildren(req.user.id);
     const { page, limit, offset, search } = parsePagination(req.query, ['tanggal_bayar', 'id'], 'tanggal_bayar');
@@ -4701,7 +4841,7 @@ app.get(
 app.get(
   '/api/ortu/perkembangan',
   authMiddleware,
-  requireRole('ortu'),
+  requireRole('ortu', 'siswa'),
   asyncHandler(async (req, res) => {
     const children = await getOrtuChildren(req.user.id);
     const { page, limit, offset } = parsePagination(req.query, ['tahun', 'bulan'], 'tahun');
@@ -4795,7 +4935,7 @@ app.post(
     const username = sanitizeStr(req.body.username, 60);
     const email = sanitizeStr(req.body.email, 120);
     const no_hp = sanitizeStr(req.body.no_hp, 25);
-    const role = ['owner', 'admin', 'guru', 'ortu'].includes(req.body.role) ? req.body.role : 'ortu';
+    const role = ['owner', 'admin', 'guru', 'ortu', 'siswa'].includes(req.body.role) ? req.body.role : 'ortu';
     const password = String(req.body.password || '123456');
 
     if (!nama || !username) {
@@ -4823,7 +4963,7 @@ app.put(
     const nama = sanitizeStr(req.body.nama, 120);
     const email = sanitizeStr(req.body.email, 120);
     const no_hp = sanitizeStr(req.body.no_hp, 25);
-    const role = ['owner', 'admin', 'guru', 'ortu'].includes(req.body.role) ? req.body.role : 'ortu';
+    const role = ['owner', 'admin', 'guru', 'ortu', 'siswa'].includes(req.body.role) ? req.body.role : 'ortu';
     const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
     const password = String(req.body.password || '');
 
@@ -4891,7 +5031,7 @@ app.get(
 
     if (req.user.role === 'guru') {
       where.push("kategori = 'guru' AND status = 'aktif'");
-    } else if (req.user.role === 'ortu') {
+    } else if (req.user.role === 'ortu' || req.user.role === 'siswa') {
       where.push("kategori = 'ortu' AND status = 'aktif'");
     } else {
       if (req.query.kategori) {
@@ -5099,7 +5239,7 @@ app.get(
     const where = ['1=1'];
     const params = [];
 
-    if (req.user.role === 'ortu' || req.user.role === 'guru') {
+    if (req.user.role === 'ortu' || req.user.role === 'siswa' || req.user.role === 'guru') {
       where.push("(status_tampil = 'aktif' OR created_by = ?)");
       params.push(req.user.id);
     } else if (req.query.status_tampil) {

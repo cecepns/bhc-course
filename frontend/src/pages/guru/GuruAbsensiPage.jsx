@@ -123,8 +123,8 @@ export function GuruAbsensiPage() {
   ];
 
   return (
-    <Layout title="Absensi GPS Guru">
-      <PageHeader title="Absensi Real-Time Guru" subtitle={`Jam Masuk: ${cfg.jam_masuk_baku || '08:00'} • Radius Maks: ${cfg.radius_meter || 150}m`} />
+    <Layout title="Absensi GPS Tentor">
+      <PageHeader title="Absensi Real-Time Tentor" subtitle={`Jam Masuk: ${cfg.jam_masuk_baku || '08:00'} • Radius Maks: ${cfg.radius_meter || 150}m`} />
 
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs mb-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

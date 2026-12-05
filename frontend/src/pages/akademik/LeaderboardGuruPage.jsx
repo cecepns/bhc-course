@@ -33,9 +33,9 @@ export function LeaderboardGuruPage() {
   }, [loadData]);
 
   return (
-    <Layout title="Leaderboard Kedisiplinan Guru">
+    <Layout title="Leaderboard Kedisiplinan Tentor">
       <PageHeader
-        title="Leaderboard Kedisiplinan Guru"
+        title="Leaderboard Kedisiplinan Tentor"
         actions={
           <div className="flex items-center gap-2">
             <div className="w-36">

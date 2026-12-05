@@ -4,6 +4,7 @@ import { Save, MapPin, MessageCircle, Sliders, Building2, ExternalLink } from 'l
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { FormField, inputClass } from '@/components/FormField';
+import { LocationPickerMap } from '@/components/LocationPickerMap';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet, requestPut } from '@/utils/request';
 
@@ -111,7 +112,7 @@ export function PengaturanPage() {
           { id: 'pembayaran', label: 'Pembayaran & Template WA', icon: MessageCircle },
           { id: 'absensi', label: 'Radius GPS & Jam Kerja', icon: MapPin },
           { id: 'umum', label: 'Profil Lembaga', icon: Building2 },
-          { id: 'sidebar', label: 'Menu Sidebar Guru', icon: Sliders },
+          { id: 'sidebar', label: 'Menu Sidebar Tentor', icon: Sliders },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -232,7 +233,7 @@ export function PengaturanPage() {
                   <input type="text" className={inputClass} value={form.lokasi_lng || ''} onChange={(e) => setForm((f) => ({ ...f, lokasi_lng: e.target.value }))} />
                 </FormField>
                 <FormField label="Radius Maksimal (Meter)">
-                  <input type="number" className={inputClass} value={form.radius_meter || 150} onChange={(e) => setForm((f) => ({ ...f, radius_meter: e.target.value }))} />
+                  <input type="number" min="10" className={inputClass} value={form.radius_meter || 150} onChange={(e) => setForm((f) => ({ ...f, radius_meter: e.target.value }))} />
                 </FormField>
                 <FormField label="Jam Masuk Baku">
                   <input type="time" className={inputClass} value={form.jam_masuk_baku || '08:00'} onChange={(e) => setForm((f) => ({ ...f, jam_masuk_baku: e.target.value }))} />
@@ -244,6 +245,15 @@ export function PengaturanPage() {
                   <input type="number" className={inputClass} value={form.toleransi_terlambat_menit || 10} onChange={(e) => setForm((f) => ({ ...f, toleransi_terlambat_menit: e.target.value }))} />
                 </FormField>
               </div>
+
+              <LocationPickerMap
+                latitude={form.lokasi_lat || BHC_LAT}
+                longitude={form.lokasi_lng || BHC_LNG}
+                radiusMeter={form.radius_meter || 150}
+                onChange={(lat, lng) =>
+                  setForm((f) => ({ ...f, lokasi_lat: String(lat), lokasi_lng: String(lng) }))
+                }
+              />
             </div>
           )}
 

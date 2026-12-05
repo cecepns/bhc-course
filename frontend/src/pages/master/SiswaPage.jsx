@@ -177,7 +177,14 @@ export function SiswaPage() {
       label: 'Siswa',
       render: (r) => (
         <div>
-          <p className="font-semibold text-slate-900">{r.nama_siswa}</p>
+          <p className="font-semibold text-slate-900">
+            {r.nama_siswa}
+            {r.jenjang_kelas && (
+              <span className="ml-1.5 px-2 py-0.5 rounded-full bg-amber-50 text-[#EA580C] border border-amber-200 text-[10px] font-bold">
+                {r.jenjang_kelas}
+              </span>
+            )}
+          </p>
           <p className="text-xs text-slate-400 font-mono">{r.nis}</p>
         </div>
       ),
@@ -185,12 +192,28 @@ export function SiswaPage() {
     {
       key: 'program',
       label: 'Program & Kelas',
-      render: (r) => (
-        <div>
-          <p className="font-medium text-slate-800">{r.nama_program || '-'}</p>
-          <p className="text-xs text-slate-500">{r.nama_kelas || 'Belum pilih kelas'}</p>
-        </div>
-      ),
+      render: (r) => {
+        let extraMapel = null;
+        if (r.program_pilihan_json) {
+          try {
+            const list = JSON.parse(r.program_pilihan_json);
+            if (Array.isArray(list) && list.length > 1) {
+              extraMapel = list.map((item) => item.nama_program).join(', ');
+            }
+          } catch {
+            // Ignore
+          }
+        }
+        return (
+          <div>
+            <p className="font-medium text-slate-800">{extraMapel || r.nama_program || '-'}</p>
+            <p className="text-xs text-slate-500">
+              {r.nama_kelas || 'Belum pilih kelas'}
+              {r.catatan_pendaftaran ? ` • Sekelas: ${r.catatan_pendaftaran}` : ''}
+            </p>
+          </div>
+        );
+      },
     },
     {
       key: 'ortu',

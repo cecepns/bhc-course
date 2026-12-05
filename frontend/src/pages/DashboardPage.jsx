@@ -107,13 +107,13 @@ export function DashboardPage() {
 
       {/* KPI Cards */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {[1, 2, 3, 4].map((i) => (
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.role === 'owner' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4 mb-6`}>
+          {(user?.role === 'owner' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]).map((i) => (
             <div key={i} className="h-28 rounded-2xl bg-slate-200/70 animate-pulse" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.role === 'owner' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4 mb-6`}>
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">Siswa Aktif / Terdaftar</span>
@@ -128,17 +128,31 @@ export function DashboardPage() {
 
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">
-                Pendapatan ({NAMA_BULAN[bulan - 1]})
-              </span>
+              <span className="text-xs font-semibold text-slate-500">Pendapatan Hari Ini</span>
               <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <Wallet className="w-4 h-4" />
               </span>
             </div>
             <p className="text-2xl font-extrabold text-slate-900 mt-3 tabular-nums">
-              {formatRupiah(kpi.pendapatan_bulan || 0)}
+              {formatRupiah(kpi.pendapatan_hari_ini || 0)}
             </p>
           </div>
+
+          {user?.role === 'owner' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500">
+                  Pendapatan Bulanan ({NAMA_BULAN[bulan - 1]})
+                </span>
+                <span className="w-9 h-9 rounded-xl bg-orange-50 text-[#EA580C] flex items-center justify-center">
+                  <TrendingUp className="w-4 h-4" />
+                </span>
+              </div>
+              <p className="text-2xl font-extrabold text-[#EA580C] mt-3 tabular-nums">
+                {formatRupiah(kpi.pendapatan_bulan || 0)}
+              </p>
+            </div>
+          )}
 
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
             <div className="flex items-center justify-between">
@@ -152,7 +166,7 @@ export function DashboardPage() {
 
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Guru Hadir Hari Ini</span>
+              <span className="text-xs font-semibold text-slate-500">Tentor Hadir Hari Ini</span>
               <span className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
                 <UserCheck className="w-4 h-4" />
               </span>
@@ -191,47 +205,72 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Bottom Row: Target + Owner Laba Rugi / Stok Modul */}
+      {/* Bottom Row: Target (Owner) / Stok Modul + Owner Laba Rugi / Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Pencapaian Target */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Target className="w-4 h-4 text-amber-600" />
-              Pencapaian Target ({NAMA_BULAN[bulan - 1]})
-            </h3>
-            <button
-              type="button"
-              onClick={() => setTargetModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold transition-colors"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              Set Target
-            </button>
+        {user?.role === 'owner' ? (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Target className="w-4 h-4 text-amber-600" />
+                Pencapaian Target ({NAMA_BULAN[bulan - 1]})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setTargetModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Set Target
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-600 font-medium">Omset Pendapatan Bulanan</span>
+                <span className="font-bold text-slate-900 tabular-nums">
+                  {formatRupiah(kpi.pendapatan_bulan || 0)} / {formatRupiah(targetPendapatan)}
+                </span>
+              </div>
+              <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="h-full bg-[#EA580C] rounded-full transition-all duration-500"
+                  style={{ width: `${pctPendapatan}%` }}
+                />
+              </div>
+              <p className="text-xs text-slate-500 text-right tabular-nums">{pctPendapatan}% tercapai</p>
+            </div>
+
+            {(data?.stok_menipis || []).length > 0 && (
+              <div className="mt-5 pt-4 border-t border-slate-100">
+                <p className="text-xs font-bold text-rose-600 flex items-center gap-1.5 mb-2">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Peringatan Stok Modul Menipis
+                </p>
+                <div className="space-y-1.5">
+                  {data.stok_menipis.map((m) => (
+                    <div key={m.id} className="flex items-center justify-between text-xs bg-rose-50/60 px-3 py-1.5 rounded-lg">
+                      <span className="font-medium text-slate-700">{m.nama_modul}</span>
+                      <span className="font-bold text-rose-700 tabular-nums">Sisa {m.stok}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-600 font-medium">Omset Pendapatan</span>
-              <span className="font-bold text-slate-900 tabular-nums">
-                {formatRupiah(kpi.pendapatan_bulan || 0)} / {formatRupiah(targetPendapatan)}
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              Ringkasan Operasional &amp; Stok Modul
+            </h3>
+            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100 flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-emerald-800">Pendapatan Masuk Hari Ini</span>
+              <span className="text-base font-extrabold text-emerald-700 tabular-nums">
+                {formatRupiah(kpi.pendapatan_hari_ini || 0)}
               </span>
             </div>
-            <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
-              <div
-                className="h-full bg-[#EA580C] rounded-full transition-all duration-500"
-                style={{ width: `${pctPendapatan}%` }}
-              />
-            </div>
-            <p className="text-xs text-slate-500 text-right tabular-nums">{pctPendapatan}% tercapai</p>
-          </div>
-
-          {(data?.stok_menipis || []).length > 0 && (
-            <div className="mt-5 pt-4 border-t border-slate-100">
-              <p className="text-xs font-bold text-rose-600 flex items-center gap-1.5 mb-2">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Peringatan Stok Modul Menipis
-              </p>
+            {(data?.stok_menipis || []).length > 0 ? (
               <div className="space-y-1.5">
+                <p className="text-xs font-bold text-rose-600 mb-1">Peringatan Stok Modul Menipis</p>
                 {data.stok_menipis.map((m) => (
                   <div key={m.id} className="flex items-center justify-between text-xs bg-rose-50/60 px-3 py-1.5 rounded-lg">
                     <span className="font-medium text-slate-700">{m.nama_modul}</span>
@@ -239,9 +278,11 @@ export function DashboardPage() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-        </div>
+            ) : (
+              <p className="text-xs text-slate-500">Semua stok modul belajar dalam kondisi aman.</p>
+            )}
+          </div>
+        )}
 
         {/* Laba Rugi Summary - Strictly Owner Only */}
         {user?.role === 'owner' ? (
@@ -263,7 +304,7 @@ export function DashboardPage() {
                 </span>
               </div>
               <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                <span className="text-slate-600">Gaji Guru Dibayarkan</span>
+                <span className="text-slate-600">Honor Tentor Dibayarkan</span>
                 <span className="font-bold text-rose-600 tabular-nums">
                   - {formatRupiah(data?.laba_rugi_summary?.gaji_guru || 0)}
                 </span>

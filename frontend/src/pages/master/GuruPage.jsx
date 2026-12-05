@@ -17,7 +17,7 @@ import { formatRupiah } from '@/utils/format';
 
 const INITIAL_FORM = {
   nama: '',
-  jabatan: 'Guru Pengajar',
+  jabatan: 'Tentor Pengajar',
   no_hp: '',
   alamat: '',
   skema_gaji: 'per_pertemuan',
@@ -100,7 +100,7 @@ export function GuruPage() {
         toast.success('Data guru diperbarui');
       } else {
         await requestPost(API_ENDPOINTS.GURU.LIST, form);
-        toast.success('Guru baru ditambahkan');
+        toast.success('Tentor baru ditambahkan');
       }
       setModalOpen(false);
       fetchList(pagination.page, pagination.limit);
@@ -113,7 +113,7 @@ export function GuruPage() {
 
   const handleDelete = (row) => {
     confirmToast({
-      title: 'Hapus Guru',
+      title: 'Hapus Tentor',
       message: `Hapus data ${row.nama}?`,
       onConfirm: async () => {
         try {
@@ -130,7 +130,7 @@ export function GuruPage() {
   const columns = [
     {
       key: 'nama',
-      label: 'Guru / Karyawan',
+      label: 'Tentor / Karyawan',
       render: (r) => (
         <div>
           <p className="font-semibold text-slate-900">{r.nama}</p>
@@ -182,9 +182,9 @@ export function GuruPage() {
   ];
 
   return (
-    <Layout title="Karyawan & Guru">
+    <Layout title="Data Tentor">
       <PageHeader
-        title="Data Karyawan & Guru"
+        title="Data Tentor & Karyawan"
         actions={
           <button
             type="button"
@@ -192,7 +192,7 @@ export function GuruPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold shadow-xs"
           >
             <Plus className="w-4 h-4" />
-            Tambah Guru
+            Tambah Tentor
           </button>
         }
       />
@@ -227,7 +227,7 @@ export function GuruPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editing ? 'Edit Data Guru' : 'Tambah Guru Baru'}
+        title={editing ? 'Edit Data Tentor' : 'Tambah Tentor Baru'}
         size="md"
       >
         <form onSubmit={handleSubmit} className="space-y-4">

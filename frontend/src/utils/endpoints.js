@@ -1,5 +1,8 @@
 export const API_ENDPOINTS = {
   HEALTH: '/health',
+  PUBLIC: {
+    REGISTER_OPTIONS: '/public/register-options',
+  },
   AUTH: {
     LOGIN: '/auth/login',
     REGISTER: '/auth/register',

@@ -59,7 +59,7 @@ export function AbsensiGuruAdminPage() {
     },
     {
       key: 'nama_guru',
-      label: 'Guru',
+      label: 'Tentor',
       render: (r) => (
         <div>
           <p className="font-semibold text-slate-900">{r.nama_guru}</p>
@@ -108,8 +108,8 @@ export function AbsensiGuruAdminPage() {
   ];
 
   return (
-    <Layout title="Rekap Absensi Guru">
-      <PageHeader title="Rekap Absensi & Kedisiplinan Guru" />
+    <Layout title="Rekap Absensi Tentor">
+      <PageHeader title="Rekap Absensi & Kedisiplinan Tentor" />
 
       <DataTable
         columns={columns}
@@ -119,7 +119,7 @@ export function AbsensiGuruAdminPage() {
         onRetry={() => fetchList(pagination.page, pagination.limit)}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Cari nama atau NIP guru..."
+        searchPlaceholder="Cari nama atau NIP tentor..."
         filters={
           <>
             <div className="w-36">

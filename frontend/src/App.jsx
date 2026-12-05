@@ -44,7 +44,7 @@ import { JadwalPenggantiPage } from '@/pages/akademik/JadwalPenggantiPage';
 
 function getHomePath(role) {
   if (role === 'guru') return '/guru/absensi';
-  if (role === 'ortu') return '/ortu';
+  if (role === 'ortu' || role === 'siswa') return '/ortu';
   return '/dashboard';
 }
 
@@ -106,10 +106,10 @@ export default function App() {
           {/* SOP, Rapat, Prestasi & Testimoni */}
           <Route path="/informasi/kumpulan-sop" element={<ProtectedRoute roles={['owner', 'admin']}><KumpulanSopPage /></ProtectedRoute>} />
           <Route path="/informasi/sop-guru" element={<ProtectedRoute roles={['owner', 'admin', 'guru']}><SopGuruPage /></ProtectedRoute>} />
-          <Route path="/informasi/sop-ortu" element={<ProtectedRoute roles={['owner', 'admin', 'ortu']}><SopOrtuPage /></ProtectedRoute>} />
+          <Route path="/informasi/sop-ortu" element={<ProtectedRoute roles={['owner', 'admin', 'ortu', 'siswa']}><SopOrtuPage /></ProtectedRoute>} />
           <Route path="/informasi/rapat-bulanan" element={<ProtectedRoute roles={['owner', 'admin', 'guru']}><RapatBulananPage /></ProtectedRoute>} />
-          <Route path="/informasi/prestasi" element={<ProtectedRoute roles={['owner', 'admin', 'guru', 'ortu']}><PrestasiPage /></ProtectedRoute>} />
-          <Route path="/informasi/testimoni" element={<ProtectedRoute roles={['owner', 'admin', 'guru', 'ortu']}><TestimoniPage /></ProtectedRoute>} />
+          <Route path="/informasi/prestasi" element={<ProtectedRoute roles={['owner', 'admin', 'guru', 'ortu', 'siswa']}><PrestasiPage /></ProtectedRoute>} />
+          <Route path="/informasi/testimoni" element={<ProtectedRoute roles={['owner', 'admin', 'guru', 'ortu', 'siswa']}><TestimoniPage /></ProtectedRoute>} />
 
           <Route path="/keuangan/pembayaran" element={<ProtectedRoute roles={['owner', 'admin']}><PembayaranPage /></ProtectedRoute>} />
           <Route path="/keuangan/paket-spp" element={<ProtectedRoute roles={['owner', 'admin']}><PaketSppPage /></ProtectedRoute>} />
@@ -137,12 +137,12 @@ export default function App() {
           <Route path="/guru/perkembangan" element={<ProtectedRoute roles={['guru']}><PerkembanganPage /></ProtectedRoute>} />
           <Route path="/guru/izin" element={<ProtectedRoute roles={['guru']}><GuruIzinPage /></ProtectedRoute>} />
 
-          {/* Portal Orang Tua */}
-          <Route path="/ortu" element={<ProtectedRoute roles={['ortu']}><OrtuDashboardPage /></ProtectedRoute>} />
-          <Route path="/ortu/kehadiran" element={<ProtectedRoute roles={['ortu']}><OrtuKehadiranPage /></ProtectedRoute>} />
-          <Route path="/ortu/jadwal-pengganti" element={<ProtectedRoute roles={['ortu']}><JadwalPenggantiPage /></ProtectedRoute>} />
-          <Route path="/ortu/pembayaran" element={<ProtectedRoute roles={['ortu']}><OrtuPembayaranPage /></ProtectedRoute>} />
-          <Route path="/ortu/perkembangan" element={<ProtectedRoute roles={['ortu']}><OrtuPerkembanganPage /></ProtectedRoute>} />
+          {/* Portal Orang Tua & Siswa */}
+          <Route path="/ortu" element={<ProtectedRoute roles={['ortu', 'siswa']}><OrtuDashboardPage /></ProtectedRoute>} />
+          <Route path="/ortu/kehadiran" element={<ProtectedRoute roles={['ortu', 'siswa']}><OrtuKehadiranPage /></ProtectedRoute>} />
+          <Route path="/ortu/jadwal-pengganti" element={<ProtectedRoute roles={['ortu', 'siswa']}><JadwalPenggantiPage /></ProtectedRoute>} />
+          <Route path="/ortu/pembayaran" element={<ProtectedRoute roles={['ortu', 'siswa']}><OrtuPembayaranPage /></ProtectedRoute>} />
+          <Route path="/ortu/perkembangan" element={<ProtectedRoute roles={['ortu', 'siswa']}><OrtuPerkembanganPage /></ProtectedRoute>} />
 
           <Route path="/profil" element={<ProtectedRoute><ProfilPage /></ProtectedRoute>} />
           <Route path="*" element={<HomeRedirect />} />

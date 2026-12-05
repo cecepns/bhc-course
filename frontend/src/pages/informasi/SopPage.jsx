@@ -17,7 +17,7 @@ import { buildWhatsAppUrl, formatTanggal, getAssetUrl } from '@/utils/format';
 import { printSopDokumen } from '@/utils/printReport';
 
 const KATEGORI_OPTIONS = [
-  { value: 'guru', label: 'SOP Guru' },
+  { value: 'guru', label: 'SOP Tentor' },
   { value: 'ortu', label: 'SOP Orang Tua' },
   { value: 'umum', label: 'SOP Umum / Admin' },
 ];
@@ -45,10 +45,10 @@ function SopManager({ mode = 'kumpulan' }) {
 
   const pageMeta =
     mode === 'guru'
-      ? { title: 'SOP untuk Guru', subtitle: 'Standar Operasional Prosedur mengajar, absensi, dan laporan siswa' }
+      ? { title: 'SOP untuk Tentor', subtitle: 'Standar Operasional Prosedur mengajar, absensi, dan laporan siswa' }
       : mode === 'ortu'
         ? { title: 'SOP untuk Orang Tua', subtitle: 'Panduan pembayaran SPP, tata tertib, dan izin ketidakhadiran siswa' }
-        : { title: 'Kumpulan SOP Lembaga', subtitle: 'Pusat pengelolaan seluruh SOP Guru, Orang Tua, dan Operasional Admin' };
+        : { title: 'Kumpulan SOP Lembaga', subtitle: 'Pusat pengelolaan seluruh SOP Tentor, Orang Tua, dan Operasional Admin' };
 
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });

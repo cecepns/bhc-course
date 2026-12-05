@@ -160,7 +160,8 @@ export function UsersPage() {
                 { value: '', label: 'Semua Role' },
                 { value: 'owner', label: 'Owner' },
                 { value: 'admin', label: 'Admin' },
-                { value: 'guru', label: 'Guru' },
+                { value: 'guru', label: 'Tentor' },
+                { value: 'siswa', label: 'Siswa' },
                 { value: 'ortu', label: 'Orang Tua' },
               ]}
             />
@@ -186,7 +187,8 @@ export function UsersPage() {
                 onChange={(val) => setForm((f) => ({ ...f, role: val }))}
                 options={[
                   { value: 'ortu', label: 'Orang Tua' },
-                  { value: 'guru', label: 'Guru' },
+                  { value: 'siswa', label: 'Siswa' },
+                  { value: 'guru', label: 'Tentor' },
                   { value: 'admin', label: 'Admin' },
                   ...(currentUser?.role === 'owner' ? [{ value: 'owner', label: 'Owner' }] : []),
                 ]}

@@ -53,7 +53,7 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       { to: '/guru/perkembangan', label: 'Monthly Report', icon: FileBarChart2, key: 'perkembangan' },
       { to: '/akademik/materi-soal', label: 'Materi & Bank Soal', icon: NotebookPen, key: 'materi_soal' },
       { to: '/informasi/rapat-bulanan', label: 'Catatan Rapat Bulanan', icon: CalendarDays, key: 'rapat' },
-      { to: '/informasi/sop-guru', label: 'SOP Guru', icon: BookOpenCheck, key: 'sop_guru' },
+      { to: '/informasi/sop-guru', label: 'SOP Tentor', icon: BookOpenCheck, key: 'sop_guru' },
       { to: '/informasi/prestasi', label: 'Prestasi Siswa', icon: Award, key: 'prestasi' },
       { to: '/informasi/testimoni', label: 'Testimoni Orang Tua', icon: MessageSquareHeart, key: 'testimoni' },
       { to: '/guru/izin', label: 'Pengajuan Izin', icon: FileCheck2, key: 'izin' },
@@ -61,18 +61,18 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
     ];
     return [
       {
-        title: 'PORTAL GURU',
+        title: 'PORTAL TENTOR',
         items: items.filter((it) => it.key === 'profil' || menuSidebarGuru[it.key] !== false),
       },
     ];
   }
 
-  if (role === 'ortu') {
+  if (role === 'ortu' || role === 'siswa') {
     return [
       {
-        title: 'PORTAL ORANG TUA',
+        title: role === 'siswa' ? 'PORTAL SISWA' : 'PORTAL ORANG TUA',
         items: [
-          { to: '/ortu', label: 'Ringkasan Anak', icon: LayoutDashboard },
+          { to: '/ortu', label: role === 'siswa' ? 'Ringkasan Belajar' : 'Ringkasan Anak', icon: LayoutDashboard },
           { to: '/ortu/kehadiran', label: 'Kehadiran & Jam Belajar', icon: ClipboardList },
           { to: '/ortu/jadwal-pengganti', label: 'Jadwal Pengganti', icon: CalendarClock },
           { to: '/ortu/pembayaran', label: 'Riwayat SPP', icon: Wallet },
@@ -115,9 +115,9 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       collapsible: true,
       items: [
         { to: '/master/siswa', label: 'Siswa', icon: Users },
-        { to: '/master/guru', label: 'Tentor / Guru', icon: UserCheck },
-        { to: '/master/absensi-guru', label: 'Rekap Absensi Guru', icon: MapPin },
-        { to: '/master/izin-guru', label: 'Pengajuan Izin Guru', icon: FileCheck2 },
+        { to: '/master/guru', label: 'Data Tentor', icon: UserCheck },
+        { to: '/master/absensi-guru', label: 'Rekap Absensi Tentor', icon: MapPin },
+        { to: '/master/izin-guru', label: 'Pengajuan Izin Tentor', icon: FileCheck2 },
         { to: '/master/program', label: 'Program & Biaya', icon: BookOpen },
         { to: '/master/kategori', label: 'Kategori Program', icon: Tags },
         { to: '/master/jenjang-mapel', label: 'Jenjang & Mapel', icon: BookMarked },
@@ -136,7 +136,7 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
         { to: '/akademik/perkembangan', label: 'Monthly Report Siswa', icon: FileBarChart2 },
         { to: '/akademik/materi-soal', label: 'Materi & Bank Soal', icon: NotebookPen },
         { to: '/akademik/trial-class', label: 'Program Trial Class', icon: Sparkles },
-        { to: '/akademik/leaderboard-guru', label: 'Leaderboard Guru', icon: Trophy },
+        { to: '/akademik/leaderboard-guru', label: 'Leaderboard Tentor', icon: Trophy },
       ],
     },
     {
@@ -144,7 +144,7 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       collapsible: true,
       items: [
         { to: '/informasi/kumpulan-sop', label: 'Kumpulan SOP', icon: FolderKanban },
-        { to: '/informasi/sop-guru', label: 'SOP untuk Guru', icon: BookOpenCheck },
+        { to: '/informasi/sop-guru', label: 'SOP untuk Tentor', icon: BookOpenCheck },
         { to: '/informasi/sop-ortu', label: 'SOP untuk Orang Tua', icon: BookOpenCheck },
         { to: '/informasi/rapat-bulanan', label: 'Catatan Rapat Bulanan', icon: CalendarDays },
         { to: '/informasi/prestasi', label: 'Prestasi Siswa', icon: Award },
@@ -202,7 +202,9 @@ export function Layout({ children, title }) {
       : user?.role === 'admin'
       ? 'Administrator'
       : user?.role === 'guru'
-      ? 'Guru Pengajar'
+      ? 'Tentor Pengajar'
+      : user?.role === 'siswa'
+      ? 'Siswa'
       : 'Orang Tua';
 
   return (

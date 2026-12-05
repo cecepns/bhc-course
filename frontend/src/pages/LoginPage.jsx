@@ -8,7 +8,7 @@ import { getErrorMessage } from '@/utils/request';
 const DEMO_ACCOUNTS = [
   { label: 'Owner', username: 'owner', password: 'owner123' },
   { label: 'Admin', username: 'admin', password: 'admin' },
-  { label: 'Guru', username: 'guru1', password: 'guru123' },
+  { label: 'Tentor', username: 'guru1', password: 'guru123' },
   { label: 'Orang Tua', username: 'ortu1', password: 'ortu123' },
 ];
 
@@ -22,7 +22,7 @@ export function LoginPage() {
 
   const redirectByRole = (role) => {
     if (role === 'guru') return '/guru/absensi';
-    if (role === 'ortu') return '/ortu';
+    if (role === 'ortu' || role === 'siswa') return '/ortu';
     return '/dashboard';
   };
 

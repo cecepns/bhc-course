@@ -22,8 +22,8 @@ export function OrtuDashboardPage() {
   }, []);
 
   return (
-    <Layout title="Portal Orang Tua">
-      <PageHeader title="Ringkasan Belajar Anak" />
+    <Layout title="Portal Belajar">
+      <PageHeader title="Ringkasan Belajar & Jadwal" />
 
       {loading ? (
         <div className="h-48 rounded-2xl bg-slate-200/70 animate-pulse" />
@@ -35,10 +35,32 @@ export function OrtuDashboardPage() {
               <div key={anak.id} className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <h3 className="text-lg font-extrabold text-slate-900">{anak.nama_siswa}</h3>
-                    <p className="text-xs text-slate-500">
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      {anak.nama_siswa}
+                      {anak.jenjang_kelas ? (
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-orange-800 align-middle">
+                          {anak.jenjang_kelas}
+                        </span>
+                      ) : null}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {anak.nama_program} • {anak.nama_kelas || 'Belum ada kelas'}
                     </p>
+                    {anak.program_pilihan_json && (() => {
+                      try {
+                        const list = JSON.parse(anak.program_pilihan_json);
+                        if (Array.isArray(list) && list.length > 1) {
+                          return (
+                            <p className="text-[11px] text-[#EA580C] font-semibold mt-1">
+                              Mapel diikuti ({list.length}): {list.map((p) => p.nama_program).join(', ')}
+                            </p>
+                          );
+                        }
+                      } catch {
+                        // Ignore invalid JSON
+                      }
+                      return null;
+                    })()}
                   </div>
                   {anak.spp_bulan_ini ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
@@ -55,7 +77,7 @@ export function OrtuDashboardPage() {
 
                 <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 rounded-xl p-3.5">
                   <div>
-                    <p className="text-slate-400 font-semibold">Guru Wali</p>
+                    <p className="text-slate-400 font-semibold">Tentor Wali</p>
                     <p className="font-bold text-slate-800 mt-0.5">{anak.nama_guru_wali || '-'}</p>
                   </div>
                   <div>

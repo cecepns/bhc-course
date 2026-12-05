@@ -55,7 +55,7 @@ export function IzinGuruAdminPage() {
   const columns = [
     {
       key: 'nama_guru',
-      label: 'Guru',
+      label: 'Tentor',
       render: (r) => <span className="font-semibold text-slate-900">{r.nama_guru}</span>,
     },
     { key: 'jenis', label: 'Jenis', render: (r) => <StatusBadge status={r.jenis} /> },
@@ -102,8 +102,8 @@ export function IzinGuruAdminPage() {
   ];
 
   return (
-    <Layout title="Pengajuan Izin Guru">
-      <PageHeader title="Pengajuan Izin Guru" />
+    <Layout title="Pengajuan Izin Tentor">
+      <PageHeader title="Pengajuan Izin Tentor" />
       <DataTable
         columns={columns}
         data={rows}
