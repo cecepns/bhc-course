@@ -79,10 +79,6 @@ function ensureSchemaUpToDate() {
         { name: 'jenjang', definition: "`jenjang` VARCHAR(50) NOT NULL DEFAULT 'TK-SD' AFTER `kategori`" },
       ]);
 
-      await ensureColumnsExist('paket_spp', [
-        { name: 'jenjang', definition: "`jenjang` VARCHAR(50) NOT NULL DEFAULT 'TK-SD' AFTER `badge`" },
-      ]);
-
       await ensureColumnsExist('absensi_siswa', [
         { name: 'jam_datang', definition: '`jam_datang` TIME NULL AFTER `status`' },
         { name: 'jam_pulang', definition: '`jam_pulang` TIME NULL AFTER `jam_datang`' },
@@ -304,6 +300,29 @@ function ensureSchemaUpToDate() {
         { name: 'jenjang_kelas', definition: '`jenjang_kelas` VARCHAR(50) NULL AFTER `siswa_user_id`' },
         { name: 'program_pilihan_json', definition: '`program_pilihan_json` TEXT NULL AFTER `jenjang_kelas`' },
         { name: 'catatan_pendaftaran', definition: '`catatan_pendaftaran` TEXT NULL AFTER `program_pilihan_json`' },
+      ]);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`tarif_honor_tentor\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`guru_id\` INT NOT NULL,
+          \`jenjang\` VARCHAR(80) NOT NULL,
+          \`tarif\` DECIMAL(12,2) NOT NULL DEFAULT 0,
+          \`tarif_tidak_hadir\` DECIMAL(12,2) NULL DEFAULT 10000,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY \`uniq_guru_jenjang\` (\`guru_id\`, \`jenjang\`),
+          FOREIGN KEY (\`guru_id\`) REFERENCES \`karyawan_guru\`(\`id\`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await ensureColumnsExist('kelas', [
+        { name: 'tarif_honor', definition: '`tarif_honor` DECIMAL(12,2) NULL AFTER `ruangan`' },
+        { name: 'tarif_honor_batal', definition: '`tarif_honor_batal` DECIMAL(12,2) NULL AFTER `tarif_honor`' },
+      ]);
+
+      await ensureColumnsExist('monitor_harian', [
+        { name: 'status_sesi', definition: "`status_sesi` ENUM('terlaksana', 'siswa_tidak_hadir') NOT NULL DEFAULT 'terlaksana' AFTER `catatan_kelas`" },
+        { name: 'honor_nominal', definition: '`honor_nominal` DECIMAL(12,2) NULL AFTER `status_sesi`' },
       ]);
     } catch (err) {
       console.error('[Auto-Migration Warning]', err.message);
@@ -1157,6 +1176,140 @@ app.delete(
 // =====================================================================
 // MASTER DATA: KARYAWAN / GURU
 // =====================================================================
+async function syncGuruTarifJenjang(guruId, items) {
+  if (!Array.isArray(items)) return;
+  await pool.query('DELETE FROM tarif_honor_tentor WHERE guru_id = ?', [guruId]);
+  const seen = new Set();
+  for (const item of items) {
+    const jenjang = sanitizeStr(item?.jenjang, 80);
+    const tarif = Math.max(0, Number(item?.tarif) || 0);
+    const tarifTidakHadir =
+      item?.tarif_tidak_hadir === '' || item?.tarif_tidak_hadir == null
+        ? 10000
+        : Math.max(0, Number(item.tarif_tidak_hadir) || 0);
+    if (!jenjang || tarif <= 0) continue;
+    const key = jenjang.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    await pool.query(
+      'INSERT INTO tarif_honor_tentor (guru_id, jenjang, tarif, tarif_tidak_hadir) VALUES (?, ?, ?, ?)',
+      [guruId, jenjang, tarif, tarifTidakHadir]
+    );
+  }
+}
+
+function matchTarifRow(tarifRows, kelasInfo) {
+  if (!tarifRows || tarifRows.length === 0) return null;
+  const candidates = [
+    kelasInfo?.jenjang,
+    kelasInfo?.kategori,
+    kelasInfo?.nama_kelas,
+    kelasInfo?.nama_program,
+  ]
+    .filter(Boolean)
+    .map((s) => String(s).trim().toLowerCase());
+
+  // 1. Exact match on jenjang / kategori
+  for (const row of tarifRows) {
+    const key = String(row.jenjang || '').trim().toLowerCase();
+    if (candidates.slice(0, 2).includes(key)) return row;
+  }
+  // 2. Partial match against program/class name (e.g. "MEC", "SMA", "SMP", "SD", "SNBT", "TKA")
+  for (const row of tarifRows) {
+    const key = String(row.jenjang || '').trim().toLowerCase();
+    if (!key) continue;
+    if (candidates.some((c) => c.includes(key) || key.includes(c))) return row;
+  }
+  return null;
+}
+
+async function resolveSessionHonor(guruId, kelasId, statusSesi = 'terlaksana', overrideHonor = null) {
+  if (overrideHonor !== null && overrideHonor !== undefined && overrideHonor !== '') {
+    const num = Number(overrideHonor);
+    if (!Number.isNaN(num) && num >= 0) return num;
+  }
+
+  const [[guruRow]] = await pool.query('SELECT tarif_gaji FROM karyawan_guru WHERE id = ? LIMIT 1', [guruId]);
+  const [kelasRows] = await pool.query(
+    `SELECT k.nama_kelas, k.kategori, k.tarif_honor, k.tarif_honor_batal, p.jenjang, p.nama_program
+     FROM kelas k
+     LEFT JOIN program p ON p.id = k.program_id
+     WHERE k.id = ? LIMIT 1`,
+    [kelasId]
+  );
+  const kelasInfo = kelasRows[0] || {};
+  const [tarifRows] = await pool.query(
+    'SELECT jenjang, tarif, tarif_tidak_hadir FROM tarif_honor_tentor WHERE guru_id = ? ORDER BY id ASC',
+    [guruId]
+  );
+  const matched = matchTarifRow(tarifRows, kelasInfo);
+
+  if (statusSesi === 'siswa_tidak_hadir') {
+    if (kelasInfo.tarif_honor_batal != null) return Number(kelasInfo.tarif_honor_batal);
+    if (matched && matched.tarif_tidak_hadir != null) return Number(matched.tarif_tidak_hadir);
+    return 10000;
+  }
+
+  if (kelasInfo.tarif_honor != null && Number(kelasInfo.tarif_honor) > 0) {
+    return Number(kelasInfo.tarif_honor);
+  }
+  if (matched && Number(matched.tarif) > 0) {
+    return Number(matched.tarif);
+  }
+  return Number(guruRow?.tarif_gaji || 0);
+}
+
+const HARI_INDONESIA = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function getHariIndonesia(dateStr) {
+  if (!dateStr) return null;
+  const parts = String(dateStr).slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(d.getTime())) return null;
+  return HARI_INDONESIA[d.getDay()] || null;
+}
+
+async function getRincianSesiTentor(guruId, bulan, tahun) {
+  const [sesiRows] = await pool.query(
+    `SELECT m.id, m.tanggal, m.kelas_id, m.materi_hari_ini, m.status_sesi, m.honor_nominal,
+            k.nama_kelas, k.kategori, k.tarif_honor, k.tarif_honor_batal, k.jam_mulai,
+            p.nama_program, p.jenjang
+     FROM monitor_harian m
+     JOIN kelas k ON k.id = m.kelas_id
+     LEFT JOIN program p ON p.id = k.program_id
+     WHERE m.guru_id = ? AND MONTH(m.tanggal) = ? AND YEAR(m.tanggal) = ?
+     ORDER BY m.tanggal ASC, k.jam_mulai ASC, m.id ASC`,
+    [guruId, bulan, tahun]
+  );
+
+  const result = [];
+  for (const row of sesiRows) {
+    const statusSesi = row.status_sesi === 'siswa_tidak_hadir' ? 'siswa_tidak_hadir' : 'terlaksana';
+    const nominal =
+      row.honor_nominal != null
+        ? Number(row.honor_nominal)
+        : await resolveSessionHonor(guruId, row.kelas_id, statusSesi, null);
+    const keterangan =
+      statusSesi === 'siswa_tidak_hadir'
+        ? `${row.nama_kelas} (Siswa tdk hadir)`
+        : row.nama_kelas;
+    result.push({
+      id: row.id,
+      tanggal: String(row.tanggal).slice(0, 10),
+      hari: getHariIndonesia(row.tanggal) || '-',
+      kelas_id: row.kelas_id,
+      nama_kelas: row.nama_kelas,
+      nama_program: row.nama_program,
+      jenjang: row.jenjang,
+      status_sesi: statusSesi,
+      honor_nominal: nominal,
+      keterangan,
+    });
+  }
+  return result;
+}
+
 app.get(
   '/api/guru',
   authMiddleware,
@@ -1195,6 +1348,22 @@ app.get(
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
+
+    if (rows.length > 0) {
+      const guruIds = rows.map((r) => r.id);
+      const [tarifRows] = await pool.query(
+        'SELECT id, guru_id, jenjang, tarif, tarif_tidak_hadir FROM tarif_honor_tentor WHERE guru_id IN (?) ORDER BY id ASC',
+        [guruIds]
+      );
+      const mapTarif = {};
+      for (const t of tarifRows) {
+        if (!mapTarif[t.guru_id]) mapTarif[t.guru_id] = [];
+        mapTarif[t.guru_id].push(t);
+      }
+      rows.forEach((r) => {
+        r.tarif_jenjang = mapTarif[r.id] || [];
+      });
+    }
 
     sendPaginated(res, rows, countRow.total, page, limit);
   })
@@ -1243,7 +1412,9 @@ app.post(
       [userId, nip, nama, jabatan, no_hp || null, alamat || null, skema_gaji, tarif_gaji, tanggal_gabung, status]
     );
 
-    res.status(201).json({ success: true, message: 'Data guru berhasil ditambahkan', data: { id: result.insertId, nip } });
+    await syncGuruTarifJenjang(result.insertId, req.body.tarif_jenjang);
+
+    res.status(201).json({ success: true, message: 'Data tentor berhasil ditambahkan', data: { id: result.insertId, nip } });
   })
 );
 
@@ -1272,7 +1443,11 @@ app.put(
       [nama, jabatan, no_hp || null, alamat || null, skema_gaji, tarif_gaji, tanggal_gabung, status, id]
     );
 
-    res.json({ success: true, message: 'Data guru berhasil diperbarui' });
+    if (Array.isArray(req.body.tarif_jenjang)) {
+      await syncGuruTarifJenjang(id, req.body.tarif_jenjang);
+    }
+
+    res.json({ success: true, message: 'Data tentor berhasil diperbarui' });
   })
 );
 
@@ -1521,7 +1696,6 @@ app.put(
 
     if (oldNama !== nama) {
       await pool.query('UPDATE program SET jenjang = ? WHERE jenjang = ?', [nama, oldNama]);
-      await pool.query('UPDATE paket_spp SET jenjang = ? WHERE jenjang = ?', [nama, oldNama]);
       await pool.query('UPDATE materi_bank_soal SET jenjang = ? WHERE jenjang = ?', [nama, oldNama]);
       await pool.query('UPDATE materi_bank_soal SET mata_pelajaran = ? WHERE mata_pelajaran = ?', [nama, oldNama]);
     }
@@ -1788,15 +1962,23 @@ app.post(
     const jam_mulai = req.body.jam_mulai;
     const jam_selesai = req.body.jam_selesai;
     const ruangan = sanitizeStr(req.body.ruangan, 50) || 'Ruang A';
+    const tarif_honor =
+      req.body.tarif_honor !== '' && req.body.tarif_honor != null && Number(req.body.tarif_honor) > 0
+        ? Number(req.body.tarif_honor)
+        : null;
+    const tarif_honor_batal =
+      req.body.tarif_honor_batal !== '' && req.body.tarif_honor_batal != null
+        ? Math.max(0, Number(req.body.tarif_honor_batal) || 0)
+        : null;
 
     if (!nama_kelas || !program_id || !hari || !jam_mulai || !jam_selesai) {
       return res.status(400).json({ success: false, message: 'Nama kelas, program, hari, dan jam wajib diisi' });
     }
 
     const [result] = await pool.query(
-      `INSERT INTO kelas (nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
-      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan]
+      `INSERT INTO kelas (nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
+      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal]
     );
     res.status(201).json({ success: true, message: 'Kelas berhasil ditambahkan', data: { id: result.insertId } });
   })
@@ -1819,12 +2001,20 @@ app.put(
     const jam_mulai = req.body.jam_mulai;
     const jam_selesai = req.body.jam_selesai;
     const ruangan = sanitizeStr(req.body.ruangan, 50) || 'Ruang A';
+    const tarif_honor =
+      req.body.tarif_honor !== '' && req.body.tarif_honor != null && Number(req.body.tarif_honor) > 0
+        ? Number(req.body.tarif_honor)
+        : null;
+    const tarif_honor_batal =
+      req.body.tarif_honor_batal !== '' && req.body.tarif_honor_batal != null
+        ? Math.max(0, Number(req.body.tarif_honor_batal) || 0)
+        : null;
     const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
 
     await pool.query(
-      `UPDATE kelas SET nama_kelas = ?, program_id = ?, guru_id = ?, kategori = ?, kapasitas_maksimal = ?, hari = ?, jam_mulai = ?, jam_selesai = ?, ruangan = ?, status = ?
+      `UPDATE kelas SET nama_kelas = ?, program_id = ?, guru_id = ?, kategori = ?, kapasitas_maksimal = ?, hari = ?, jam_mulai = ?, jam_selesai = ?, ruangan = ?, tarif_honor = ?, tarif_honor_batal = ?, status = ?
        WHERE id = ?`,
-      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, status, id]
+      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal, status, id]
     );
     res.json({ success: true, message: 'Data kelas berhasil diperbarui' });
   })
@@ -1950,15 +2140,6 @@ app.delete(
 // =====================================================================
 // JADWAL PENGGANTI SISWA (GURU TENTUKAN -> TERLIHAT DI DASHBOARD ORTU)
 // =====================================================================
-const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-
-function getHariIndonesia(dateStr) {
-  if (!dateStr) return null;
-  const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  return HARI_ID[d.getDay()];
-}
-
 app.get(
   '/api/jadwal-pengganti',
   authMiddleware,
@@ -2663,11 +2844,18 @@ app.post(
     const guru_id = req.user.role === 'guru' && req.user.guru_id ? req.user.guru_id : Number(req.body.guru_id);
     const materi_hari_ini = sanitizeStr(req.body.materi_hari_ini, 255);
     const catatan_kelas = sanitizeStr(req.body.catatan_kelas, 500);
+    const status_sesi = req.body.status_sesi === 'siswa_tidak_hadir' ? 'siswa_tidak_hadir' : 'terlaksana';
+    const overrideHonor =
+      ['owner', 'admin'].includes(req.user.role) && req.body.honor_nominal !== '' && req.body.honor_nominal != null
+        ? Number(req.body.honor_nominal)
+        : null;
     const siswa_absensi = Array.isArray(req.body.siswa_absensi) ? req.body.siswa_absensi : [];
 
     if (!kelas_id || !guru_id || !materi_hari_ini) {
-      return res.status(400).json({ success: false, message: 'Kelas, guru, dan materi hari ini wajib diisi' });
+      return res.status(400).json({ success: false, message: 'Kelas, tentor, dan materi hari ini wajib diisi' });
     }
+
+    const honor_nominal = await resolveSessionHonor(guru_id, kelas_id, status_sesi, overrideHonor);
 
     const [kelasRows] = await pool.query('SELECT jam_mulai, jam_selesai FROM kelas WHERE id = ?', [kelas_id]);
     const defaultTargetMenit = kelasRows[0]
@@ -2675,8 +2863,8 @@ app.post(
       : 60;
 
     const [result] = await pool.query(
-      'INSERT INTO monitor_harian (tanggal, kelas_id, guru_id, materi_hari_ini, catatan_kelas) VALUES (?, ?, ?, ?, ?)',
-      [tanggal, kelas_id, guru_id, materi_hari_ini, catatan_kelas || null]
+      'INSERT INTO monitor_harian (tanggal, kelas_id, guru_id, materi_hari_ini, catatan_kelas, status_sesi, honor_nominal) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [tanggal, kelas_id, guru_id, materi_hari_ini, catatan_kelas || null, status_sesi, honor_nominal]
     );
     const monitorId = result.insertId;
 
@@ -3314,7 +3502,7 @@ app.post(
   upload.single('bukti_bayar'),
   asyncHandler(async (req, res) => {
     const siswa_id = Number(req.body.siswa_id);
-    const jenis_pembayaran = ['spp', 'paket_spp', 'pendaftaran', 'modul', 'lainnya'].includes(req.body.jenis_pembayaran)
+    const jenis_pembayaran = ['spp', 'pendaftaran', 'modul', 'lainnya'].includes(req.body.jenis_pembayaran)
       ? req.body.jenis_pembayaran
       : 'spp';
     const bulan = req.body.bulan ? Number(req.body.bulan) : new Date().getMonth() + 1;
@@ -3369,10 +3557,9 @@ app.get(
     const tahun = parseInt(req.query.tahun, 10) || now.getFullYear();
     const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal_jatuh_tempo', 'nama_siswa'], 'tanggal_jatuh_tempo');
     const filterStatus = req.query.status || 'belum_lunas';
-    const periodeDate = `${tahun}-${String(bulan).padStart(2, '0')}-15`;
 
     const where = ["s.status = 'aktif'"];
-    const params = [bulan, tahun, periodeDate];
+    const params = [bulan, tahun];
 
     if (search) {
       where.push('(s.nama_siswa LIKE ? OR s.nama_ortu LIKE ? OR s.nis LIKE ?)');
@@ -3381,9 +3568,9 @@ app.get(
     }
 
     if (filterStatus === 'belum_lunas') {
-      where.push("(pb.id IS NULL AND (lp.id IS NULL OR lp.status = 'aktif_cicilan'))");
+      where.push('pb.id IS NULL');
     } else if (filterStatus === 'lunas') {
-      where.push("(pb.id IS NOT NULL OR lp.status = 'lunas')");
+      where.push('pb.id IS NOT NULL');
     }
 
     const whereSql = where.join(' AND ');
@@ -3391,7 +3578,6 @@ app.get(
       `SELECT COUNT(*) AS total
        FROM siswa s
        LEFT JOIN pembayaran pb ON pb.siswa_id = s.id AND pb.jenis_pembayaran = 'spp' AND pb.bulan = ? AND pb.tahun = ? AND pb.status = 'lunas'
-       LEFT JOIN langganan_paket_siswa lp ON lp.siswa_id = s.id AND lp.status IN ('lunas', 'aktif_cicilan') AND ? BETWEEN DATE_FORMAT(lp.tanggal_mulai, '%Y-%m-01') AND LAST_DAY(lp.tanggal_selesai)
        WHERE ${whereSql}`,
       params
     );
@@ -3400,13 +3586,11 @@ app.get(
       `SELECT s.id, s.nis, s.nama_siswa, s.nama_panggilan, s.nama_ortu, s.no_hp_ortu,
         s.tanggal_mulai, s.tanggal_jatuh_tempo, s.spp_nominal,
         p.nama_program, k.nama_kelas,
-        pb.id AS pembayaran_id, pb.no_kuitansi, pb.tanggal_bayar, pb.nominal AS nominal_terbayar,
-        lp.id AS langganan_paket_id, lp.nama_paket, lp.status AS status_paket, lp.sisa_tagihan AS sisa_cicilan_paket
+        pb.id AS pembayaran_id, pb.no_kuitansi, pb.tanggal_bayar, pb.nominal AS nominal_terbayar
        FROM siswa s
        LEFT JOIN program p ON p.id = s.program_id
        LEFT JOIN kelas k ON k.id = s.kelas_id
        LEFT JOIN pembayaran pb ON pb.siswa_id = s.id AND pb.jenis_pembayaran = 'spp' AND pb.bulan = ? AND pb.tahun = ? AND pb.status = 'lunas'
-       LEFT JOIN langganan_paket_siswa lp ON lp.siswa_id = s.id AND lp.status IN ('lunas', 'aktif_cicilan') AND ? BETWEEN DATE_FORMAT(lp.tanggal_mulai, '%Y-%m-01') AND LAST_DAY(lp.tanggal_selesai)
        WHERE ${whereSql}
        ORDER BY s.tanggal_jatuh_tempo ASC, s.nama_siswa ASC
        LIMIT ? OFFSET ?`,
@@ -3418,8 +3602,7 @@ app.get(
     const currentYear = now.getFullYear();
 
     const enriched = rows.map((r) => {
-      const isPaid = Boolean(r.pembayaran_id) || r.status_paket === 'lunas';
-      const isInstallment = !isPaid && r.status_paket === 'aktif_cicilan';
+      const isPaid = Boolean(r.pembayaran_id);
       const isOverdue =
         !isPaid &&
         (tahun < currentYear ||
@@ -3427,397 +3610,11 @@ app.get(
           (tahun === currentYear && bulan === currentMonth && todayDay > Number(r.tanggal_jatuh_tempo)));
       return {
         ...r,
-        no_kuitansi: r.no_kuitansi || (r.status_paket === 'lunas' ? `${r.nama_paket} (Lunas)` : null),
-        status_spp: isPaid ? 'lunas' : isInstallment ? 'cicilan' : isOverdue ? 'terlambat' : 'belum_bayar',
+        status_spp: isPaid ? 'lunas' : isOverdue ? 'terlambat' : 'belum_bayar',
       };
     });
 
     sendPaginated(res, enriched, countRow.total, page, limit);
-  })
-);
-
-// =====================================================================
-// KEUANGAN: PAKET SPP & CICILAN SISWA
-// =====================================================================
-app.get(
-  '/api/paket-spp',
-  authMiddleware,
-  asyncHandler(async (req, res) => {
-    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'durasi_bulan', 'total_paket_baru'], 'durasi_bulan');
-    const where = ['1=1'];
-    const params = [];
-
-    if (search) {
-      where.push('(nama_paket LIKE ? OR badge LIKE ? OR jenjang LIKE ? OR keterangan LIKE ?)');
-      const like = `%${search}%`;
-      params.push(like, like, like, like);
-    }
-    if (req.query.jenjang) {
-      where.push('jenjang = ?');
-      params.push(req.query.jenjang);
-    }
-    if (req.query.status) {
-      where.push('status = ?');
-      params.push(req.query.status);
-    }
-
-    const whereSql = where.join(' AND ');
-    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM paket_spp WHERE ${whereSql}`, params);
-    const [rows] = await pool.query(
-      `SELECT * FROM paket_spp WHERE ${whereSql} ORDER BY durasi_bulan ASC, id ASC LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
-    );
-    sendPaginated(res, rows, countRow.total, page, limit);
-  })
-);
-
-app.post(
-  '/api/paket-spp',
-  authMiddleware,
-  requireRole('owner', 'admin'),
-  asyncHandler(async (req, res) => {
-    const nama_paket = sanitizeStr(req.body.nama_paket, 100);
-    const badge = sanitizeStr(req.body.badge, 60);
-    const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
-    const durasi_bulan = Math.max(1, Number(req.body.durasi_bulan) || 1);
-    const spp_normal_per_bulan = Number(req.body.spp_normal_per_bulan) || 150000;
-    const diskon_spp_persen = Math.max(0, Number(req.body.diskon_spp_persen) || 0);
-    const harga_spp_paket = Number(req.body.harga_spp_paket) || 0;
-    const biaya_pendaftaran_default = Number(req.body.biaya_pendaftaran_default) || 0;
-    const total_paket_baru = Number(req.body.total_paket_baru) || harga_spp_paket + biaya_pendaftaran_default;
-    const maks_cicilan = Math.max(1, Number(req.body.maks_cicilan) || 1);
-    const rencana_cicilan_default = sanitizeStr(req.body.rencana_cicilan_default, 255);
-    const keterangan = sanitizeStr(req.body.keterangan, 400);
-
-    if (!nama_paket || harga_spp_paket <= 0) {
-      return res.status(400).json({ success: false, message: 'Nama paket dan harga SPP paket wajib diisi' });
-    }
-
-    const [result] = await pool.query(
-      `INSERT INTO paket_spp
-       (nama_paket, badge, jenjang, durasi_bulan, spp_normal_per_bulan, diskon_spp_persen, harga_spp_paket, biaya_pendaftaran_default, total_paket_baru, maks_cicilan, rencana_cicilan_default, keterangan, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
-      [
-        nama_paket,
-        badge || null,
-        jenjang,
-        durasi_bulan,
-        spp_normal_per_bulan,
-        diskon_spp_persen,
-        harga_spp_paket,
-        biaya_pendaftaran_default,
-        total_paket_baru,
-        maks_cicilan,
-        rencana_cicilan_default || null,
-        keterangan || null,
-      ]
-    );
-    res.status(201).json({ success: true, message: 'Paket SPP berhasil ditambahkan', data: { id: result.insertId } });
-  })
-);
-
-app.put(
-  '/api/paket-spp/:id',
-  authMiddleware,
-  requireRole('owner', 'admin'),
-  asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    const nama_paket = sanitizeStr(req.body.nama_paket, 100);
-    const badge = sanitizeStr(req.body.badge, 60);
-    const jenjang = sanitizeStr(req.body.jenjang, 50) || 'TK-SD';
-    const durasi_bulan = Math.max(1, Number(req.body.durasi_bulan) || 1);
-    const spp_normal_per_bulan = Number(req.body.spp_normal_per_bulan) || 150000;
-    const diskon_spp_persen = Math.max(0, Number(req.body.diskon_spp_persen) || 0);
-    const harga_spp_paket = Number(req.body.harga_spp_paket) || 0;
-    const biaya_pendaftaran_default = Number(req.body.biaya_pendaftaran_default) || 0;
-    const total_paket_baru = Number(req.body.total_paket_baru) || harga_spp_paket + biaya_pendaftaran_default;
-    const maks_cicilan = Math.max(1, Number(req.body.maks_cicilan) || 1);
-    const rencana_cicilan_default = sanitizeStr(req.body.rencana_cicilan_default, 255);
-    const keterangan = sanitizeStr(req.body.keterangan, 400);
-    const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
-
-    await pool.query(
-      `UPDATE paket_spp SET
-        nama_paket = ?, badge = ?, jenjang = ?, durasi_bulan = ?, spp_normal_per_bulan = ?, diskon_spp_persen = ?,
-        harga_spp_paket = ?, biaya_pendaftaran_default = ?, total_paket_baru = ?, maks_cicilan = ?,
-        rencana_cicilan_default = ?, keterangan = ?, status = ?
-       WHERE id = ?`,
-      [
-        nama_paket,
-        badge || null,
-        jenjang,
-        durasi_bulan,
-        spp_normal_per_bulan,
-        diskon_spp_persen,
-        harga_spp_paket,
-        biaya_pendaftaran_default,
-        total_paket_baru,
-        maks_cicilan,
-        rencana_cicilan_default || null,
-        keterangan || null,
-        status,
-        id,
-      ]
-    );
-    res.json({ success: true, message: 'Paket SPP diperbarui' });
-  })
-);
-
-app.delete(
-  '/api/paket-spp/:id',
-  authMiddleware,
-  requireRole('owner', 'admin'),
-  asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    const [[refRow]] = await pool.query('SELECT COUNT(*) AS cnt FROM langganan_paket_siswa WHERE paket_id = ?', [id]);
-    const refCnt = Number(refRow?.cnt || 0);
-    if (refCnt > 0) {
-      return res.status(409).json({
-        success: false,
-        message: `Paket SPP tidak dapat dihapus karena masih digunakan oleh ${refCnt} langganan siswa. Anda dapat mengedit atau menonaktifkan paket ini.`,
-      });
-    }
-    await pool.query('DELETE FROM paket_spp WHERE id = ?', [id]);
-    res.json({ success: true, message: 'Paket SPP dihapus' });
-  })
-);
-
-app.get(
-  '/api/langganan-paket',
-  authMiddleware,
-  requireRole('owner', 'admin'),
-  asyncHandler(async (req, res) => {
-    const { page, limit, offset, search } = parsePagination(req.query, ['id', 'tanggal_mulai', 'status'], 'id');
-    const where = ['1=1'];
-    const params = [];
-
-    if (search) {
-      where.push('(s.nama_siswa LIKE ? OR s.nis LIKE ? OR lp.nama_paket LIKE ? OR s.nama_ortu LIKE ?)');
-      const like = `%${search}%`;
-      params.push(like, like, like, like);
-    }
-    if (req.query.status) {
-      where.push('lp.status = ?');
-      params.push(req.query.status);
-    }
-    if (req.query.siswa_id) {
-      where.push('lp.siswa_id = ?');
-      params.push(Number(req.query.siswa_id));
-    }
-    if (req.query.jenjang) {
-      where.push('(pk.jenjang = ? OR p.jenjang = ?)');
-      params.push(req.query.jenjang, req.query.jenjang);
-    }
-
-    const whereSql = where.join(' AND ');
-    const [[countRow]] = await pool.query(
-      `SELECT COUNT(*) AS total
-       FROM langganan_paket_siswa lp
-       JOIN siswa s ON s.id = lp.siswa_id
-       LEFT JOIN program p ON p.id = s.program_id
-       LEFT JOIN paket_spp pk ON pk.id = lp.paket_id
-       WHERE ${whereSql}`,
-      params
-    );
-
-    const [rows] = await pool.query(
-      `SELECT lp.*, s.nis, s.nama_siswa, s.nama_ortu, s.no_hp_ortu, p.nama_program, COALESCE(pk.jenjang, p.jenjang) AS jenjang
-       FROM langganan_paket_siswa lp
-       JOIN siswa s ON s.id = lp.siswa_id
-       LEFT JOIN program p ON p.id = s.program_id
-       LEFT JOIN paket_spp pk ON pk.id = lp.paket_id
-       WHERE ${whereSql}
-       ORDER BY lp.id DESC
-       LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
-    );
-
-    sendPaginated(res, rows, countRow.total, page, limit);
-  })
-);
-
-app.post(
-  '/api/langganan-paket',
-  authMiddleware,
-  requireRole('owner', 'admin'),
-  asyncHandler(async (req, res) => {
-    const siswa_id = Number(req.body.siswa_id);
-    const paket_id = Number(req.body.paket_id);
-    const tanggal_mulai = req.body.tanggal_mulai || new Date().toISOString().slice(0, 10);
-    const termasuk_pendaftaran = req.body.termasuk_pendaftaran === true || req.body.termasuk_pendaftaran === 1 || req.body.termasuk_pendaftaran === 'true';
-    const bayar_awal = Math.max(0, Number(req.body.bayar_awal) || 0);
-    const metode = ['tunai', 'transfer', 'qris'].includes(req.body.metode) ? req.body.metode : 'transfer';
-    const catatan = sanitizeStr(req.body.catatan, 300);
-
-    if (!siswa_id || !paket_id) {
-      return res.status(400).json({ success: false, message: 'Siswa dan paket SPP wajib dipilih' });
-    }
-
-    const [pRows] = await pool.query('SELECT * FROM paket_spp WHERE id = ?', [paket_id]);
-    if (pRows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Paket SPP tidak ditemukan' });
-    }
-    const paket = pRows[0];
-
-    const startD = new Date(tanggal_mulai);
-    const endD = new Date(startD);
-    endD.setMonth(endD.getMonth() + Number(paket.durasi_bulan));
-    endD.setDate(endD.getDate() - 1);
-    const tanggal_selesai = endD.toISOString().slice(0, 10);
-
-    const biaya_pendaftaran = termasuk_pendaftaran ? Number(paket.biaya_pendaftaran_default) : 0;
-    const harga_spp_paket = Number(paket.harga_spp_paket);
-    const total_tagihan = harga_spp_paket + biaya_pendaftaran;
-    const total_terbayar = Math.min(total_tagihan, bayar_awal);
-    const sisa_tagihan = Math.max(0, total_tagihan - total_terbayar);
-    const status = sisa_tagihan <= 0 ? 'lunas' : 'aktif_cicilan';
-    const cicilan_ke_terakhir = total_terbayar > 0 ? 1 : 0;
-
-    const [resInsert] = await pool.query(
-      `INSERT INTO langganan_paket_siswa
-       (siswa_id, paket_id, nama_paket, durasi_bulan, tanggal_mulai, tanggal_selesai, termasuk_pendaftaran, biaya_pendaftaran, harga_spp_paket, total_tagihan, total_terbayar, sisa_tagihan, maks_cicilan, cicilan_ke_terakhir, rencana_cicilan, status, catatan)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        siswa_id,
-        paket_id,
-        paket.nama_paket,
-        paket.durasi_bulan,
-        tanggal_mulai,
-        tanggal_selesai,
-        termasuk_pendaftaran ? 1 : 0,
-        biaya_pendaftaran,
-        harga_spp_paket,
-        total_tagihan,
-        total_terbayar,
-        sisa_tagihan,
-        paket.maks_cicilan,
-        cicilan_ke_terakhir,
-        paket.rencana_cicilan_default || null,
-        status,
-        catatan || null,
-      ]
-    );
-
-    const langgananId = resInsert.insertId;
-    let kuitansiData = null;
-
-    if (total_terbayar > 0) {
-      const m = startD.getMonth() + 1;
-      const y = startD.getFullYear();
-      const [[seq]] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM pembayaran');
-      const no_kuitansi = `KWT-${y}${String(m).padStart(2, '0')}-${String(seq.nextId).padStart(4, '0')}`;
-      const ket =
-        sisa_tagihan <= 0
-          ? `Pelunasan ${paket.nama_paket}`
-          : `Cicilan ke-1 ${paket.nama_paket} (Sisa Rp ${sisa_tagihan.toLocaleString('id-ID')})`;
-
-      await pool.query(
-        `INSERT INTO pembayaran
-         (no_kuitansi, siswa_id, langganan_paket_id, cicilan_ke, jenis_pembayaran, bulan, tahun, nominal, metode, tanggal_bayar, keterangan, status, created_by)
-         VALUES (?, ?, ?, 1, 'paket_spp', ?, ?, ?, ?, ?, ?, 'lunas', ?)`,
-        [no_kuitansi, siswa_id, langgananId, m, y, total_terbayar, metode, tanggal_mulai, ket, req.user.id]
-      );
-      kuitansiData = { no_kuitansi };
-    }
-
-    res.status(201).json({
-      success: true,
-      message: 'Paket SPP siswa berhasil dibuat',
-      data: { id: langgananId, ...kuitansiData },
-    });
-  })
-);
-
-app.post(
-  '/api/langganan-paket/:id/bayar',
-  authMiddleware,
-  requireRole('owner', 'admin'),
-  asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    const nominal = Number(req.body.nominal) || 0;
-    const metode = ['tunai', 'transfer', 'qris'].includes(req.body.metode) ? req.body.metode : 'transfer';
-    const tanggal_bayar = req.body.tanggal_bayar || new Date().toISOString().slice(0, 10);
-
-    if (nominal <= 0) {
-      return res.status(400).json({ success: false, message: 'Nominal cicilan wajib lebih dari 0' });
-    }
-
-    const [rows] = await pool.query(
-      `SELECT lp.*, s.nama_siswa, s.nama_ortu, s.no_hp_ortu, p.nama_program
-       FROM langganan_paket_siswa lp
-       JOIN siswa s ON s.id = lp.siswa_id
-       LEFT JOIN program p ON p.id = s.program_id
-       WHERE lp.id = ?`,
-      [id]
-    );
-    if (rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Langganan paket tidak ditemukan' });
-    }
-    const lp = rows[0];
-    if (lp.status === 'lunas' || Number(lp.sisa_tagihan) <= 0) {
-      return res.status(400).json({ success: false, message: 'Tagihan paket ini sudah lunas' });
-    }
-
-    const bayarActual = Math.min(Number(lp.sisa_tagihan), nominal);
-    const newTerbayar = Number(lp.total_terbayar) + bayarActual;
-    const newSisa = Math.max(0, Number(lp.total_tagihan) - newTerbayar);
-    const cicilanKe = Number(lp.cicilan_ke_terakhir) + 1;
-    const newStatus = newSisa <= 0 ? 'lunas' : 'aktif_cicilan';
-
-    await pool.query(
-      'UPDATE langganan_paket_siswa SET total_terbayar = ?, sisa_tagihan = ?, cicilan_ke_terakhir = ?, status = ? WHERE id = ?',
-      [newTerbayar, newSisa, cicilanKe, newStatus, id]
-    );
-
-    const d = new Date(tanggal_bayar);
-    const bulan = d.getMonth() + 1;
-    const tahun = d.getFullYear();
-    const [[seq]] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM pembayaran');
-    const no_kuitansi = `KWT-${tahun}${String(bulan).padStart(2, '0')}-${String(seq.nextId).padStart(4, '0')}`;
-    const ket =
-      sanitizeStr(req.body.keterangan, 250) ||
-      (newSisa <= 0
-        ? `Cicilan ke-${cicilanKe} Pelunasan ${lp.nama_paket}`
-        : `Cicilan ke-${cicilanKe} ${lp.nama_paket} (Sisa Rp ${newSisa.toLocaleString('id-ID')})`);
-
-    const [pRes] = await pool.query(
-      `INSERT INTO pembayaran
-       (no_kuitansi, siswa_id, langganan_paket_id, cicilan_ke, jenis_pembayaran, bulan, tahun, nominal, metode, tanggal_bayar, keterangan, status, created_by)
-       VALUES (?, ?, ?, ?, 'paket_spp', ?, ?, ?, ?, ?, ?, 'lunas', ?)`,
-      [no_kuitansi, lp.siswa_id, id, cicilanKe, bulan, tahun, bayarActual, metode, tanggal_bayar, ket, req.user.id]
-    );
-
-    res.status(201).json({
-      success: true,
-      message: newSisa <= 0 ? 'Cicilan lunas! Kuitansi siap dicetak/disalin' : `Cicilan ke-${cicilanKe} tercatat`,
-      data: {
-        id: pRes.insertId,
-        no_kuitansi,
-        siswa_id: lp.siswa_id,
-        nama_siswa: lp.nama_siswa,
-        nama_ortu: lp.nama_ortu,
-        no_hp_ortu: lp.no_hp_ortu,
-        nama_program: lp.nama_program,
-        jenis_pembayaran: 'paket_spp',
-        bulan,
-        tahun,
-        nominal: bayarActual,
-        metode,
-        tanggal_bayar,
-        keterangan: ket,
-        status: 'lunas',
-      },
-    });
-  })
-);
-
-app.delete(
-  '/api/langganan-paket/:id',
-  authMiddleware,
-  requireRole('owner', 'admin'),
-  asyncHandler(async (req, res) => {
-    await pool.query('DELETE FROM langganan_paket_siswa WHERE id = ?', [Number(req.params.id)]);
-    res.json({ success: true, message: 'Data langganan paket dihapus' });
   })
 );
 
@@ -3983,10 +3780,7 @@ app.get(
         "SELECT COUNT(DISTINCT tanggal) AS hari_hadir FROM absensi_guru WHERE guru_id = ? AND status_kehadiran = 'hadir' AND MONTH(tanggal) = ? AND YEAR(tanggal) = ?",
         [g.id, bulan, tahun]
       );
-      const [[sesiRow]] = await pool.query(
-        'SELECT COUNT(*) AS jumlah_pertemuan FROM monitor_harian WHERE guru_id = ? AND MONTH(tanggal) = ? AND YEAR(tanggal) = ?',
-        [g.id, bulan, tahun]
-      );
+      const rincianSesi = await getRincianSesiTentor(g.id, bulan, tahun);
       const [[kompRow]] = await pool.query(
         `SELECT
           COALESCE(SUM(CASE WHEN jenis = 'bonus' THEN nominal ELSE 0 END), 0) AS total_bonus,
@@ -3999,9 +3793,11 @@ app.get(
         [g.id, bulan, tahun]
       );
 
-      const jumlahUnit = g.skema_gaji === 'harian' ? Number(hadirRow.hari_hadir) : Number(sesiRow.jumlah_pertemuan);
+      const jumlahPertemuan = rincianSesi.length;
+      const totalHonorSesi = rincianSesi.reduce((acc, s) => acc + Number(s.honor_nominal || 0), 0);
+      const jumlahUnit = g.skema_gaji === 'harian' ? Number(hadirRow.hari_hadir) : jumlahPertemuan;
       const tarifUnit = Number(g.tarif_gaji);
-      const gajiPokok = jumlahUnit * tarifUnit;
+      const gajiPokok = g.skema_gaji === 'harian' ? jumlahUnit * tarifUnit : totalHonorSesi;
       const totalBonus = Number(kompRow.total_bonus);
       const totalKasbon = Number(kompRow.total_kasbon);
       const gajiBersih = Math.max(0, gajiPokok + totalBonus - totalKasbon);
@@ -4013,7 +3809,7 @@ app.get(
         jabatan: g.jabatan,
         skema_gaji: g.skema_gaji,
         hari_hadir: Number(hadirRow.hari_hadir),
-        jumlah_pertemuan: Number(sesiRow.jumlah_pertemuan),
+        jumlah_pertemuan: jumlahPertemuan,
         jumlah_unit: regRows[0] ? Number(regRows[0].jumlah_unit) : jumlahUnit,
         tarif_unit: regRows[0] ? Number(regRows[0].tarif_unit) : tarifUnit,
         gaji_pokok: regRows[0] ? Number(regRows[0].gaji_pokok) : gajiPokok,
@@ -4023,6 +3819,7 @@ app.get(
         status: regRows[0]?.status || 'belum_diproses',
         no_slip: regRows[0]?.no_slip || null,
         tanggal_bayar: regRows[0]?.tanggal_bayar || null,
+        rincian_sesi: rincianSesi,
       });
     }
 
@@ -4046,10 +3843,13 @@ app.post(
     const catatan = sanitizeStr(req.body.catatan, 300);
 
     if (!guru_id || !bulan || !tahun) {
-      return res.status(400).json({ success: false, message: 'Guru dan periode wajib diisi' });
+      return res.status(400).json({ success: false, message: 'Tentor dan periode wajib diisi' });
     }
 
-    const gaji_pokok = jumlah_unit * tarif_unit;
+    const gaji_pokok =
+      req.body.gaji_pokok !== undefined && req.body.gaji_pokok !== null && req.body.gaji_pokok !== ''
+        ? Math.max(0, Number(req.body.gaji_pokok) || 0)
+        : jumlah_unit * tarif_unit;
     const gaji_bersih = Math.max(0, gaji_pokok + total_bonus - total_kasbon);
     const [[seq]] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM register_gaji');
     const no_slip = `SLP-${tahun}${String(bulan).padStart(2, '0')}-${String(seq.nextId).padStart(3, '0')}`;
@@ -4066,7 +3866,7 @@ app.post(
       [no_slip, guru_id, bulan, tahun, skema_gaji, jumlah_unit, tarif_unit, gaji_pokok, total_bonus, total_kasbon, gaji_bersih, tanggal_bayar, catatan || null]
     );
 
-    res.json({ success: true, message: 'Gaji guru berhasil diproses & dibayarkan', data: { no_slip, gaji_bersih } });
+    res.json({ success: true, message: 'Honor tentor berhasil diproses & dibayarkan', data: { no_slip, gaji_bersih } });
   })
 );
 
@@ -4102,6 +3902,11 @@ app.get(
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
+
+    for (const r of rows) {
+      r.rincian_sesi = await getRincianSesiTentor(r.guru_id, r.bulan, r.tahun);
+    }
+
     sendPaginated(res, rows, countRow.total, page, limit);
   })
 );
@@ -4682,11 +4487,6 @@ app.get(
       [ids, bulan, tahun]
     );
 
-    const [paketAktif] = await pool.query(
-      "SELECT * FROM langganan_paket_siswa WHERE siswa_id IN (?) AND status IN ('aktif_cicilan', 'lunas') ORDER BY id DESC",
-      [ids]
-    );
-
     const [kehadiran] = await pool.query(
       `SELECT a.*, s.nama_siswa, m.materi_hari_ini, m.catatan_kelas, k.nama_kelas,
               k.jam_mulai AS jadwal_mulai, k.jam_selesai AS jadwal_selesai, g.nama AS nama_guru
@@ -4741,7 +4541,6 @@ app.get(
         anak: children.map((c) => ({
           ...c,
           spp_bulan_ini: sppStatus.find((sp) => sp.siswa_id === c.id) || null,
-          paket_aktif: paketAktif.find((pk) => pk.siswa_id === c.id) || null,
         })),
         kehadiran_terbaru: kehadiran,
         pembayaran_terbaru: pembayaran,

@@ -45,6 +45,7 @@ export function MonitorHarianPage() {
     tanggal: new Date().toISOString().slice(0, 10),
     kelas_id: '',
     guru_id: user?.guru_id || '',
+    status_sesi: 'terlaksana',
     materi_hari_ini: '',
     catatan_kelas: '',
     siswa_absensi: [],
@@ -150,10 +151,17 @@ export function MonitorHarianPage() {
     { key: 'tanggal', label: 'Tanggal', render: (r) => <span className="font-semibold">{formatTanggal(r.tanggal)}</span> },
     {
       key: 'nama_kelas',
-      label: 'Kelas & Guru',
+      label: 'Kelas & Tentor',
       render: (r) => (
         <div>
-          <p className="font-semibold text-slate-900">{r.nama_kelas}</p>
+          <p className="font-semibold text-slate-900">
+            {r.nama_kelas}
+            {r.status_sesi === 'siswa_tidak_hadir' && (
+              <span className="ml-1.5 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                Siswa Tdk Hadir
+              </span>
+            )}
+          </p>
           <p className="text-xs text-slate-500">{r.nama_guru}</p>
         </div>
       ),
@@ -213,7 +221,7 @@ export function MonitorHarianPage() {
     <Layout title="Monitor Harian & Materi">
       <PageHeader
         title="Monitor Harian Belajar"
-        subtitle="Catatan kehadiran, materi hari ini, dan guru pengajar otomatis tampil di Portal Orang Tua"
+        subtitle="Catatan kehadiran, materi hari ini, dan tentor pengajar otomatis tampil di Portal Siswa & Orang Tua"
         actions={
           <button
             type="button"
@@ -222,6 +230,7 @@ export function MonitorHarianPage() {
                 tanggal: new Date().toISOString().slice(0, 10),
                 kelas_id: '',
                 guru_id: user?.guru_id || '',
+                status_sesi: 'terlaksana',
                 materi_hari_ini: '',
                 catatan_kelas: '',
                 siswa_absensi: [],
@@ -242,7 +251,7 @@ export function MonitorHarianPage() {
         loading={loading}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Cari materi, kelas, atau guru..."
+        searchPlaceholder="Cari materi, kelas, atau tentor..."
         pagination={pagination}
         onPageChange={(p) => fetchList(p, pagination.limit)}
         onLimitChange={(l) => fetchList(1, l)}
@@ -270,19 +279,31 @@ export function MonitorHarianPage() {
                 onChange={(val) => handleKelasChange(val)}
               />
             </FormField>
-            <FormField label="Guru Pengajar" required>
+            <FormField label="Tentor Pengajar" required>
               <AsyncApiSelect
                 endpoint={API_ENDPOINTS.GURU.LIST}
                 params={{ status: 'aktif' }}
                 value={form.guru_id}
                 isClearable={false}
                 isDisabled={user?.role === 'guru' && Boolean(user?.guru_id)}
-                placeholder="Cari guru..."
+                placeholder="Cari tentor..."
                 mapOption={(g) => ({ value: g.id, label: g.nama, data: g })}
                 onChange={(val) => setForm((f) => ({ ...f, guru_id: val }))}
               />
             </FormField>
           </div>
+
+          <FormField label="Status Pelaksanaan Sesi" required>
+            <AppSelect
+              value={form.status_sesi}
+              isSearchable={false}
+              onChange={(val) => setForm((f) => ({ ...f, status_sesi: val }))}
+              options={[
+                { value: 'terlaksana', label: 'Terlaksana Normal (Siswa Hadir)' },
+                { value: 'siswa_tidak_hadir', label: 'Siswa Tidak Hadir (Honor Khusus)' },
+              ]}
+            />
+          </FormField>
 
           <FormField label="Materi yang Dipelajari Hari Ini" required>
             <input

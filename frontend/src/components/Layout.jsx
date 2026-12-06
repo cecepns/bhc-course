@@ -27,7 +27,6 @@ import {
   MapPin,
   FileCheck2,
   UserCircle,
-  Layers,
   ArrowLeftRight,
   Award,
   MessageSquareHeart,
@@ -88,7 +87,6 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
 
   const keuanganItems = [
     { to: '/keuangan/pembayaran', label: 'Pembayaran & Kuitansi', icon: Wallet },
-    { to: '/keuangan/paket-spp', label: 'Paket SPP & Cicilan', icon: Layers },
     { to: '/keuangan/jatuh-tempo', label: 'Rekap Jatuh Tempo SPP', icon: CalendarClock },
     { to: '/keuangan/pengeluaran', label: 'Pengeluaran Unit', icon: Receipt },
     { to: '/keuangan/cashflow-harian', label: 'Cashflow Harian', icon: ArrowLeftRight },

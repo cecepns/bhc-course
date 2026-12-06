@@ -80,10 +80,12 @@ export function GajiGuruPage() {
 
   const openInputHonorModal = (row = null) => {
     if (row) {
+      const hasRincian = Array.isArray(row.rincian_sesi) && row.rincian_sesi.length > 0 && row.skema_gaji === 'per_pertemuan';
       setProsesModal({
         ...row,
         bulan,
         tahun,
+        useAutoRincian: hasRincian,
         tanggal_bayar: row.tanggal_bayar ? String(row.tanggal_bayar).slice(0, 10) : todayStr,
         catatan: row.catatan || `Honor Tentor ${NAMA_BULAN[bulan - 1]} ${tahun}`,
         isManualSelect: false,
@@ -92,14 +94,18 @@ export function GajiGuruPage() {
     }
 
     const first = rekap[0];
+    const hasRincian = Array.isArray(first?.rincian_sesi) && first.rincian_sesi.length > 0 && first?.skema_gaji === 'per_pertemuan';
     setProsesModal({
       guru_id: first?.guru_id || '',
       nama_guru: first?.nama_guru || '',
       skema_gaji: first?.skema_gaji || 'per_pertemuan',
       jumlah_unit: first?.jumlah_unit ?? 0,
       tarif_unit: first?.tarif_unit ?? 35000,
+      gaji_pokok: first?.gaji_pokok ?? 0,
       total_bonus: first?.total_bonus ?? 0,
       total_kasbon: first?.total_kasbon ?? 0,
+      rincian_sesi: first?.rincian_sesi || [],
+      useAutoRincian: hasRincian,
       bulan,
       tahun,
       tanggal_bayar: todayStr,
@@ -114,6 +120,7 @@ export function GajiGuruPage() {
       setProsesModal((m) => ({ ...m, guru_id: guruId }));
       return;
     }
+    const hasRincian = Array.isArray(matched.rincian_sesi) && matched.rincian_sesi.length > 0 && matched.skema_gaji === 'per_pertemuan';
     setProsesModal((m) => ({
       ...m,
       guru_id: matched.guru_id,
@@ -121,8 +128,11 @@ export function GajiGuruPage() {
       skema_gaji: matched.skema_gaji,
       jumlah_unit: Number(matched.jumlah_unit || 0),
       tarif_unit: Number(matched.tarif_unit || 0),
+      gaji_pokok: Number(matched.gaji_pokok || 0),
       total_bonus: Number(matched.total_bonus || 0),
       total_kasbon: Number(matched.total_kasbon || 0),
+      rincian_sesi: matched.rincian_sesi || [],
+      useAutoRincian: hasRincian,
       tanggal_bayar: matched.tanggal_bayar ? String(matched.tanggal_bayar).slice(0, 10) : todayStr,
       catatan: matched.catatan || `Honor Tentor ${NAMA_BULAN[bulan - 1]} ${tahun}`,
     }));
@@ -150,6 +160,15 @@ export function GajiGuruPage() {
     }
   };
 
+  const honorPokokPreview = prosesModal
+    ? prosesModal.useAutoRincian && Array.isArray(prosesModal.rincian_sesi) && prosesModal.rincian_sesi.length > 0
+      ? prosesModal.rincian_sesi.reduce((acc, s) => acc + Number(s.honor_nominal || 0), 0)
+      : Number(prosesModal.jumlah_unit || 0) * Number(prosesModal.tarif_unit || 0)
+    : 0;
+  const honorBersihPreview = prosesModal
+    ? Math.max(0, honorPokokPreview + Number(prosesModal.total_bonus || 0) - Number(prosesModal.total_kasbon || 0))
+    : 0;
+
   const handleProsesGaji = async (e) => {
     e.preventDefault();
     if (!prosesModal?.guru_id) {
@@ -158,7 +177,10 @@ export function GajiGuruPage() {
     }
     setSaving(true);
     try {
-      await requestPost(API_ENDPOINTS.GAJI.PROSES, prosesModal);
+      await requestPost(API_ENDPOINTS.GAJI.PROSES, {
+        ...prosesModal,
+        gaji_pokok: honorPokokPreview,
+      });
       toast.success(`Honor ${prosesModal.nama_guru || 'Tentor'} berhasil disimpan & dibayarkan`);
       setProsesModal(null);
       loadAll();
@@ -202,12 +224,7 @@ export function GajiGuruPage() {
     },
   ];
 
-  const honorPokokPreview = prosesModal
-    ? Number(prosesModal.jumlah_unit || 0) * Number(prosesModal.tarif_unit || 0)
-    : 0;
-  const honorBersihPreview = prosesModal
-    ? Math.max(0, honorPokokPreview + Number(prosesModal.total_bonus || 0) - Number(prosesModal.total_kasbon || 0))
-    : 0;
+  const [slipModal, setSlipModal] = useState(null);
 
   return (
     <Layout title="Honor Tentor">
@@ -397,7 +414,7 @@ export function GajiGuruPage() {
       </Modal>
 
       {/* Modal Input & Bayar Honor Tentor */}
-      <Modal open={Boolean(prosesModal)} onClose={() => setProsesModal(null)} title="Input & Finalisasi Honor Tentor" size="md">
+      <Modal open={Boolean(prosesModal)} onClose={() => setProsesModal(null)} title="Input & Finalisasi Honor Tentor" size="lg">
         {prosesModal && (
           <form onSubmit={handleProsesGaji} className="space-y-4">
             {prosesModal.isManualSelect ? (
@@ -425,7 +442,7 @@ export function GajiGuruPage() {
               <FormField label="Skema Honor">
                 <AppSelect
                   value={prosesModal.skema_gaji}
-                  onChange={(val) => setProsesModal((m) => ({ ...m, skema_gaji: val }))}
+                  onChange={(val) => setProsesModal((m) => ({ ...m, skema_gaji: val, useAutoRincian: false }))}
                   options={[
                     { value: 'per_pertemuan', label: 'Per Pertemuan / Sesi' },
                     { value: 'harian', label: 'Harian' },
@@ -445,16 +462,16 @@ export function GajiGuruPage() {
                   min="0"
                   className={inputClass}
                   value={prosesModal.jumlah_unit}
-                  onChange={(e) => setProsesModal((m) => ({ ...m, jumlah_unit: Number(e.target.value) }))}
+                  onChange={(e) => setProsesModal((m) => ({ ...m, jumlah_unit: Number(e.target.value), useAutoRincian: false }))}
                 />
               </FormField>
-              <FormField label="Tarif Honor per Unit (Rp)">
+              <FormField label="Tarif Default per Unit (Rp)">
                 <input
                   type="number"
                   min="0"
                   className={inputClass}
                   value={prosesModal.tarif_unit}
-                  onChange={(e) => setProsesModal((m) => ({ ...m, tarif_unit: Number(e.target.value) }))}
+                  onChange={(e) => setProsesModal((m) => ({ ...m, tarif_unit: Number(e.target.value), useAutoRincian: false }))}
                 />
               </FormField>
               <FormField label="Tambahan Bonus / Tunjangan (Rp)">
@@ -476,6 +493,49 @@ export function GajiGuruPage() {
                 />
               </FormField>
             </div>
+
+            {Array.isArray(prosesModal.rincian_sesi) && prosesModal.rincian_sesi.length > 0 && (
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="bg-slate-50 px-3.5 py-2 flex items-center justify-between border-b border-slate-200">
+                  <span className="text-xs font-bold text-slate-700">
+                    Rincian Sesi Mengajar ({prosesModal.rincian_sesi.length} Pertemuan)
+                  </span>
+                  <span className="text-xs font-bold text-[#EA580C] tabular-nums">
+                    Total Sesi: {formatRupiah(prosesModal.rincian_sesi.reduce((a, s) => a + Number(s.honor_nominal || 0), 0))}
+                  </span>
+                </div>
+                <div className="max-h-52 overflow-y-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-50/80 sticky top-0 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="px-3 py-2">No</th>
+                        <th className="px-3 py-2">Hari</th>
+                        <th className="px-3 py-2">Tanggal</th>
+                        <th className="px-3 py-2 text-right">Jumlah</th>
+                        <th className="px-3 py-2">Keterangan (Kelas)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {prosesModal.rincian_sesi.map((s, idx) => (
+                        <tr
+                          key={s.id || idx}
+                          className={s.status_sesi === 'siswa_tidak_hadir' ? 'bg-rose-50 text-rose-700 font-semibold' : ''}
+                        >
+                          <td className="px-3 py-1.5 tabular-nums">{idx + 1}</td>
+                          <td className="px-3 py-1.5">{s.hari}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{formatTanggal(s.tanggal)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums font-semibold">
+                            {formatRupiah(s.honor_nominal)}
+                          </td>
+                          <td className="px-3 py-1.5">{s.keterangan}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             <FormField label="Catatan Slip Honor">
               <input
                 type="text"
@@ -486,7 +546,11 @@ export function GajiGuruPage() {
             </FormField>
             <div className="p-4 rounded-xl bg-amber-50 border border-amber-100 space-y-1.5">
               <div className="flex items-center justify-between text-xs text-slate-600">
-                <span>Honor Pokok ({prosesModal.jumlah_unit} × {formatRupiah(prosesModal.tarif_unit)})</span>
+                <span>
+                  {prosesModal.useAutoRincian
+                    ? `Honor Mengajar (${prosesModal.rincian_sesi?.length || prosesModal.jumlah_unit} sesi terhitung otomatis)`
+                    : `Honor Pokok (${prosesModal.jumlah_unit} × ${formatRupiah(prosesModal.tarif_unit)})`}
+                </span>
                 <span className="font-semibold tabular-nums">{formatRupiah(honorPokokPreview)}</span>
               </div>
               <div className="flex items-center justify-between pt-1.5 border-t border-amber-200/70">
@@ -584,7 +648,7 @@ export function RegisterGajiPage() {
         open={Boolean(slipModal)}
         onClose={() => setSlipModal(null)}
         title="Slip Honor Tentor Digital"
-        size="md"
+        size="lg"
         footer={
           <button type="button" onClick={() => printSlipGaji(slipModal)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold no-print">
             <Printer className="w-4 h-4" />
@@ -605,14 +669,50 @@ export function RegisterGajiPage() {
               <span className="text-slate-500">Nama Tentor</span>
               <span className="font-semibold text-right">{slipModal.nama_guru}</span>
               <span className="text-slate-500">Skema</span>
-              <span className="font-medium text-right uppercase">{slipModal.skema_gaji} ({slipModal.jumlah_unit} x {formatRupiah(slipModal.tarif_unit)})</span>
-              <span className="text-slate-500">Honor Pokok</span>
+              <span className="font-medium text-right uppercase">{slipModal.skema_gaji} ({slipModal.jumlah_unit} {slipModal.skema_gaji === 'harian' ? 'hari' : 'sesi'})</span>
+              <span className="text-slate-500">Honor Mengajar Pokok</span>
               <span className="font-medium text-right tabular-nums">{formatRupiah(slipModal.gaji_pokok)}</span>
               <span className="text-slate-500">Bonus</span>
               <span className="font-medium text-emerald-600 text-right tabular-nums">+{formatRupiah(slipModal.total_bonus)}</span>
               <span className="text-slate-500">Kasbon / Potongan</span>
               <span className="font-medium text-rose-600 text-right tabular-nums">-{formatRupiah(slipModal.total_kasbon)}</span>
             </div>
+
+            {Array.isArray(slipModal.rincian_sesi) && slipModal.rincian_sesi.length > 0 && (
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
+                  Rincian Kelas &amp; Tanggal Mengajar ({slipModal.rincian_sesi.length} Sesi)
+                </div>
+                <div className="max-h-60 overflow-y-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-50/80 sticky top-0 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="px-3 py-2">No</th>
+                        <th className="px-3 py-2">Hari</th>
+                        <th className="px-3 py-2">Tanggal</th>
+                        <th className="px-3 py-2 text-right">Jumlah</th>
+                        <th className="px-3 py-2">Keterangan</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {slipModal.rincian_sesi.map((s, idx) => (
+                        <tr
+                          key={s.id || idx}
+                          className={s.status_sesi === 'siswa_tidak_hadir' ? 'bg-rose-50 text-rose-700 font-semibold' : ''}
+                        >
+                          <td className="px-3 py-1.5 tabular-nums">{idx + 1}</td>
+                          <td className="px-3 py-1.5">{s.hari}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{formatTanggal(s.tanggal)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{formatRupiah(s.honor_nominal)}</td>
+                          <td className="px-3 py-1.5">{s.keterangan}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             <div className="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between">
               <span className="font-bold text-slate-900">Honor Bersih Diterima</span>
               <span className="text-lg font-extrabold text-[#EA580C] tabular-nums">{formatRupiah(slipModal.gaji_bersih)}</span>

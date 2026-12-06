@@ -1,16 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Lock, User, LogIn, Eye, EyeOff, UserPlus, MapPin } from 'lucide-react';
+import { Lock, User, LogIn, Eye, EyeOff, UserPlus, MapPin, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { getErrorMessage } from '@/utils/request';
-
-const DEMO_ACCOUNTS = [
-  { label: 'Owner', username: 'owner', password: 'owner123' },
-  { label: 'Admin', username: 'admin', password: 'admin' },
-  { label: 'Tentor', username: 'guru1', password: 'guru123' },
-  { label: 'Orang Tua', username: 'ortu1', password: 'ortu123' },
-];
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -19,6 +12,51 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+
+  useEffect(() => {
+    const checkStandalone = () =>
+      Boolean(
+        window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        window.navigator?.standalone === true
+      );
+
+    setIsInstalled(checkStandalone());
+
+    const handleBeforeInstallPrompt = (event) => {
+      event.preventDefault();
+      setDeferredPrompt(event);
+    };
+
+    const handleAppInstalled = () => {
+      setDeferredPrompt(null);
+      setIsInstalled(true);
+      setShowInstallGuide(false);
+      toast.success('Aplikasi BHC COURSE berhasil terpasang!');
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        setDeferredPrompt(null);
+      }
+      return;
+    }
+    setShowInstallGuide(true);
+  };
 
   const redirectByRole = (role) => {
     if (role === 'guru') return '/guru/absensi';
@@ -116,38 +154,92 @@ export function LoginPage() {
           </p>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-slate-100">
-          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider text-center mb-2.5">
-            Akun Demo Cepat
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.username}
-                type="button"
-                onClick={() => {
-                  setUsername(acc.username);
-                  setPassword(acc.password);
-                }}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-orange-400/50 hover:bg-amber-50/60 text-xs font-semibold text-slate-700 transition-colors"
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-4 text-center">
-            <a
-              href="https://maps.app.goo.gl/B4EfHU27XQb6sezc8"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-[#EA580C]"
-            >
-              <MapPin className="w-3 h-3" />
-              Lokasi BHC COURSE • Wonorejo, Kencong, Jember
-            </a>
-          </div>
+        <div className="mt-5 pt-4 border-t border-slate-100 text-center">
+          <a
+            href="https://maps.app.goo.gl/B4EfHU27XQb6sezc8"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-[#EA580C]"
+          >
+            <MapPin className="w-3 h-3" />
+            Lokasi BHC COURSE • Wonorejo, Kencong, Jember
+          </a>
         </div>
       </div>
+
+      {!isInstalled && (
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          title="Install Aplikasi"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 rounded-full bg-white/95 backdrop-blur px-4 py-2.5 shadow-lg border border-orange-200 hover:bg-orange-50 hover:border-orange-300 transition-all active:scale-95"
+        >
+          <img
+            src="/logo.png"
+            alt="Logo BHC COURSE"
+            className="w-6 h-6 rounded-md object-contain"
+          />
+          <span className="text-xs sm:text-sm font-semibold text-slate-800">
+            Install Aplikasi
+          </span>
+        </button>
+      )}
+
+      {showInstallGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+          onClick={() => setShowInstallGuide(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/logo.png"
+                  alt="Logo BHC COURSE"
+                  className="w-8 h-8 rounded-lg object-contain border border-orange-100 bg-orange-50/40 p-1"
+                />
+                <h3 className="text-sm font-bold text-slate-900">Install Aplikasi</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallGuide(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                aria-label="Tutup panduan install"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+              <p>
+                Jika popup install otomatis belum muncul di browser Anda, silakan pasang aplikasi secara manual:
+              </p>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
+                <p>
+                  <span className="font-semibold text-slate-800">Android (Chrome):</span> Tekan menu titik tiga (<span className="font-semibold">⋮</span>) di pojok kanan atas lalu pilih <span className="font-semibold">Tambahkan ke layar utama / Install app</span>.
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800">iPhone / iPad (Safari):</span> Tekan ikon <span className="font-semibold">Share</span> di bawah layar lalu pilih <span className="font-semibold">Add to Home Screen</span>.
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800">Laptop / Desktop:</span> Klik ikon <span className="font-semibold">Install</span> di ujung kanan address bar browser.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowInstallGuide(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#FF7B00] to-[#EA580C] hover:brightness-105"
+              >
+                Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

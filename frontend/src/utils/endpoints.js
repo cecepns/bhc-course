@@ -75,15 +75,6 @@ export const API_ENDPOINTS = {
     LIST: '/pembayaran',
     DETAIL: (id) => `/pembayaran/${id}`,
   },
-  PAKET_SPP: {
-    LIST: '/paket-spp',
-    DETAIL: (id) => `/paket-spp/${id}`,
-  },
-  LANGGANAN_PAKET: {
-    LIST: '/langganan-paket',
-    DETAIL: (id) => `/langganan-paket/${id}`,
-    BAYAR: (id) => `/langganan-paket/${id}/bayar`,
-  },
   JATUH_TEMPO: '/jatuh-tempo',
   PENGELUARAN: {
     LIST: '/pengeluaran',

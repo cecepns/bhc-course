@@ -87,34 +87,6 @@ export function OrtuDashboardPage() {
                     </p>
                   </div>
                 </div>
-
-                {anak.paket_aktif && (
-                  <div className="p-3.5 rounded-xl border border-amber-100 bg-amber-50/40 text-xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[#EA580C]">{anak.paket_aktif.nama_paket}</span>
-                      <StatusBadge status={anak.paket_aktif.status} />
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-white overflow-hidden border border-amber-100">
-                      <div
-                        className={`h-full rounded-full ${anak.paket_aktif.status === 'lunas' ? 'bg-emerald-500' : 'bg-[#EA580C]'}`}
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.round((Number(anak.paket_aktif.total_terbayar) / Math.max(1, Number(anak.paket_aktif.total_tagihan))) * 100)
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-600 tabular-nums">
-                      <span>Terbayar: <strong>{formatRupiah(anak.paket_aktif.total_terbayar)}</strong></span>
-                      <span>
-                        {Number(anak.paket_aktif.sisa_tagihan) > 0
-                          ? <>Sisa Cicilan: <strong className="text-rose-600">{formatRupiah(anak.paket_aktif.sisa_tagihan)}</strong></>
-                          : <strong className="text-emerald-700">Lunas</strong>}
-                      </span>
-                    </div>
-                  </div>
-                )}
               </div>
             ))}
           </div>

@@ -271,7 +271,7 @@ export function printLabaRugiReport(data, settings = {}, ownerName = 'Irma Indri
         </thead>
         <tbody>
           <tr><td colspan="2" style="font-weight:700;background:#f8fafc;">PENDAPATAN</td></tr>
-          <tr><td>Pendapatan SPP &amp; Paket Belajar</td><td class="num">${formatRupiah(data.pendapatan.spp)}</td></tr>
+          <tr><td>Pendapatan SPP Bulanan</td><td class="num">${formatRupiah(data.pendapatan.spp)}</td></tr>
           <tr><td>Biaya Pendaftaran &amp; Lainnya</td><td class="num">${formatRupiah(data.pendapatan.pendaftaran_lainnya)}</td></tr>
           <tr><td>Penjualan Modul / Bahan Ajar</td><td class="num">${formatRupiah(data.pendapatan.penjualan_modul)}</td></tr>
           <tr class="total-row"><td>Total Pendapatan</td><td class="num text-green">${formatRupiah(data.pendapatan.total)}</td></tr>
@@ -435,6 +435,44 @@ export function printSlipGaji(slip, settings = {}) {
   if (!slip) return;
   const bulanNama = NAMA_BULAN[(slip.bulan || 1) - 1];
   const unitLabel = slip.skema_gaji === 'harian' ? 'Hari Hadir' : 'Pertemuan';
+  const sesiList = Array.isArray(slip.rincian_sesi) ? slip.rincian_sesi : [];
+  const totalSesiNominal = sesiList.reduce((acc, s) => acc + Number(s.honor_nominal || 0), 0);
+
+  const rincianSesiHtml =
+    sesiList.length > 0
+      ? `
+      <h3 class="section-title">Rincian Jadwal &amp; Honor Mengajar (${bulanNama} ${slip.tahun})</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px;text-align:center;">No</th>
+            <th style="width:85px;">Hari</th>
+            <th style="width:110px;">Tanggal</th>
+            <th class="num" style="width:115px;">Jumlah</th>
+            <th>Keterangan (Kelas)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sesiList
+            .map(
+              (s, i) => `
+            <tr style="${s.status_sesi === 'siswa_tidak_hadir' ? 'background:#fee2e2;color:#b91c1c;font-weight:700;' : ''}">
+              <td style="text-align:center;">${i + 1}</td>
+              <td>${escapeHtml(s.hari || '-')}</td>
+              <td>${escapeHtml(formatTanggal(s.tanggal))}</td>
+              <td class="num">${formatRupiah(s.honor_nominal)}</td>
+              <td>${escapeHtml(s.keterangan || s.nama_kelas || '-')}</td>
+            </tr>`
+            )
+            .join('')}
+          <tr class="total-row">
+            <td colspan="3">JUMLAH (${sesiList.length} Sesi)</td>
+            <td class="num text-brand">${formatRupiah(totalSesiNominal)}</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>`
+      : '';
 
   const html = `
     <div class="page">
@@ -445,11 +483,13 @@ export function printSlipGaji(slip, settings = {}) {
       </div>
 
       <div class="info-grid">
-        <div class="info-row"><span class="info-label">Nama Guru</span><span class="info-val">${escapeHtml(slip.nama_guru)}</span></div>
-        <div class="info-row"><span class="info-label">NIP / Jabatan</span><span class="info-val">${escapeHtml(slip.nip || '-')} • ${escapeHtml(slip.jabatan || 'Guru')}</span></div>
-        <div class="info-row"><span class="info-label">Skema Gaji</span><span class="info-val">${slip.skema_gaji === 'harian' ? 'Harian' : 'Per Pertemuan'}</span></div>
+        <div class="info-row"><span class="info-label">Nama Tentor</span><span class="info-val">${escapeHtml(slip.nama_guru)}</span></div>
+        <div class="info-row"><span class="info-label">NIP / Jabatan</span><span class="info-val">${escapeHtml(slip.nip || '-')} • ${escapeHtml(slip.jabatan || 'Tentor')}</span></div>
+        <div class="info-row"><span class="info-label">Skema Honor</span><span class="info-val">${slip.skema_gaji === 'harian' ? 'Harian' : 'Per Pertemuan'}</span></div>
         <div class="info-row"><span class="info-label">Tanggal Bayar</span><span class="info-val">${formatTanggal(slip.tanggal_bayar)}</span></div>
       </div>
+
+      ${rincianSesiHtml}
 
       <table>
         <thead>
@@ -460,7 +500,7 @@ export function printSlipGaji(slip, settings = {}) {
         </thead>
         <tbody>
           <tr>
-            <td>Gaji Pokok (${slip.jumlah_unit} ${unitLabel} &times; ${formatRupiah(slip.tarif_unit)})</td>
+            <td>Honor Mengajar Pokok (${slip.jumlah_unit} ${unitLabel})</td>
             <td class="num">${formatRupiah(slip.gaji_pokok)}</td>
           </tr>
           <tr>
@@ -472,7 +512,7 @@ export function printSlipGaji(slip, settings = {}) {
             <td class="num text-red">- ${formatRupiah(slip.total_kasbon)}</td>
           </tr>
           <tr class="total-row">
-            <td>Total Gaji Bersih Diterima</td>
+            <td>Total Honor Bersih Diterima</td>
             <td class="num text-brand" style="font-size:14px;">${formatRupiah(slip.gaji_bersih)}</td>
           </tr>
         </tbody>
@@ -495,7 +535,7 @@ export function printSlipGaji(slip, settings = {}) {
     </div>
   `;
 
-  openPrintIframe(`Slip_Gaji_${slip.no_slip}`, html);
+  openPrintIframe(`Slip_Honor_${slip.no_slip}`, html);
 }
 
 export function printKuitansiHtml(pembayaran, settings = {}, namaPenerima = 'Admin BHC COURSE') {

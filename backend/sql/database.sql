@@ -11,6 +11,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `jadwal_pengganti`;
 DROP TABLE IF EXISTS `jenjang_mapel`;
+DROP TABLE IF EXISTS `tarif_honor_tentor`;
 DROP TABLE IF EXISTS `kategori_program`;
 DROP TABLE IF EXISTS `trial_class`;
 DROP TABLE IF EXISTS `materi_bank_soal`;
@@ -78,6 +79,18 @@ CREATE TABLE `karyawan_guru` (
   FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 2b. Tabel Multi-Tarif Honor Tentor per Jenjang / Program
+CREATE TABLE `tarif_honor_tentor` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `guru_id` INT NOT NULL,
+  `jenjang` VARCHAR(80) NOT NULL,
+  `tarif` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `tarif_tidak_hadir` DECIMAL(12,2) NULL DEFAULT 10000,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_guru_jenjang` (`guru_id`, `jenjang`),
+  FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 3. Tabel Master Jenjang & Mata Pelajaran
 CREATE TABLE `jenjang_mapel` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
@@ -130,6 +143,8 @@ CREATE TABLE `kelas` (
   `jam_mulai` TIME NOT NULL,
   `jam_selesai` TIME NOT NULL,
   `ruangan` VARCHAR(50) NULL DEFAULT 'Ruang A',
+  `tarif_honor` DECIMAL(12,2) NULL,
+  `tarif_honor_batal` DECIMAL(12,2) NULL,
   `status` ENUM('aktif', 'nonaktif') NOT NULL DEFAULT 'aktif',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`program_id`) REFERENCES `program`(`id`) ON DELETE RESTRICT,
@@ -232,6 +247,8 @@ CREATE TABLE `monitor_harian` (
   `guru_id` INT NOT NULL,
   `materi_hari_ini` VARCHAR(255) NOT NULL,
   `catatan_kelas` TEXT NULL,
+  `status_sesi` ENUM('terlaksana', 'siswa_tidak_hadir') NOT NULL DEFAULT 'terlaksana',
+  `honor_nominal` DECIMAL(12,2) NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`kelas_id`) REFERENCES `kelas`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`guru_id`) REFERENCES `karyawan_guru`(`id`) ON DELETE CASCADE

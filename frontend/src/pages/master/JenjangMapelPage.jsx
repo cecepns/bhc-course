@@ -203,7 +203,7 @@ export function JenjangMapelPage() {
     <Layout title="Master Jenjang & Mapel">
       <PageHeader
         title="Master Data Jenjang & Mapel"
-        subtitle="Tambah, edit, atau hapus daftar jenjang & mata pelajaran yang muncul di Program, Paket SPP, dan Bank Soal"
+        subtitle="Tambah, edit, atau hapus daftar jenjang & mata pelajaran yang muncul di Program, Tentor, dan Bank Soal"
         actions={
           <button
             type="button"

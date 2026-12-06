@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, X } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -11,6 +11,7 @@ import { FormField, PasswordInput, inputClass } from '@/components/FormField';
 import { AppSelect } from '@/components/AppSelect';
 import { AppDatePicker } from '@/components/AppDatePicker';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useJenjangMapel } from '@/hooks/useJenjangMapel';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
 import { formatRupiah } from '@/utils/format';
@@ -22,6 +23,7 @@ const INITIAL_FORM = {
   alamat: '',
   skema_gaji: 'per_pertemuan',
   tarif_gaji: 35000,
+  tarif_jenjang: [],
   tanggal_gabung: new Date().toISOString().slice(0, 10),
   status: 'aktif',
   username: '',
@@ -29,6 +31,7 @@ const INITIAL_FORM = {
 };
 
 export function GuruPage() {
+  const { jenjangMapelOptions } = useJenjangMapel();
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -83,6 +86,13 @@ export function GuruPage() {
       alamat: row.alamat || '',
       skema_gaji: row.skema_gaji,
       tarif_gaji: row.tarif_gaji,
+      tarif_jenjang: Array.isArray(row.tarif_jenjang)
+        ? row.tarif_jenjang.map((t) => ({
+            jenjang: t.jenjang,
+            tarif: Number(t.tarif),
+            tarif_tidak_hadir: t.tarif_tidak_hadir != null ? Number(t.tarif_tidak_hadir) : 10000,
+          }))
+        : [],
       tanggal_gabung: row.tanggal_gabung || '',
       status: row.status,
       username: row.username || '',
@@ -97,7 +107,7 @@ export function GuruPage() {
     try {
       if (editing) {
         await requestPut(API_ENDPOINTS.GURU.DETAIL(editing.id), form);
-        toast.success('Data guru diperbarui');
+        toast.success('Data tentor diperbarui');
       } else {
         await requestPost(API_ENDPOINTS.GURU.LIST, form);
         toast.success('Tentor baru ditambahkan');
@@ -118,7 +128,7 @@ export function GuruPage() {
       onConfirm: async () => {
         try {
           await requestDelete(API_ENDPOINTS.GURU.DETAIL(row.id));
-          toast.success('Data guru dihapus');
+          toast.success('Data tentor dihapus');
           fetchList(pagination.page, pagination.limit);
         } catch (err) {
           toast.error(getErrorMessage(err));
@@ -144,13 +154,25 @@ export function GuruPage() {
     { key: 'no_hp', label: 'No. HP / WA' },
     {
       key: 'skema_gaji',
-      label: 'Skema & Tarif Gaji',
+      label: 'Skema & Tarif Honor',
       render: (r) => (
         <div className="space-y-1">
           <StatusBadge status={r.skema_gaji} />
           <p className="text-xs font-bold text-slate-800 tabular-nums">
-            {formatRupiah(r.tarif_gaji)} / {r.skema_gaji === 'harian' ? 'hari' : 'pertemuan'}
+            Default: {formatRupiah(r.tarif_gaji)} / {r.skema_gaji === 'harian' ? 'hari' : 'pertemuan'}
           </p>
+          {Array.isArray(r.tarif_jenjang) && r.tarif_jenjang.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {r.tarif_jenjang.map((t) => (
+                <span
+                  key={t.id || t.jenjang}
+                  className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-semibold text-orange-800 tabular-nums"
+                >
+                  {t.jenjang}: {formatRupiah(t.tarif)}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       ),
     },
@@ -228,7 +250,7 @@ export function GuruPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Data Tentor' : 'Tambah Tentor Baru'}
-        size="md"
+        size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <FormField label="Nama Lengkap" required>
@@ -269,7 +291,7 @@ export function GuruPage() {
                 ]}
               />
             </FormField>
-            <FormField label={form.skema_gaji === 'harian' ? 'Tarif per Hari (Rp)' : 'Tarif per Pertemuan (Rp)'} required>
+            <FormField label={form.skema_gaji === 'harian' ? 'Tarif Default / Hari (Rp)' : 'Tarif Default / Pertemuan (Rp)'} required>
               <input
                 type="number"
                 className={inputClass}
@@ -294,6 +316,108 @@ export function GuruPage() {
                 ]}
               />
             </FormField>
+          </div>
+
+          {/* Multi-Tarif Honor per Jenjang / Program */}
+          <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-slate-800">Tarif Honor Berbeda per Jenjang / Program (Opsional)</p>
+                <p className="text-[11px] text-slate-500">
+                  Cukup 1 nama tentor — sistem otomatis memilih tarif sesuai jenjang kelas yang diajar (mis. SD, SMP, SMA, MEC, SNBT)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    tarif_jenjang: [...(f.tarif_jenjang || []), { jenjang: '', tarif: '', tarif_tidak_hadir: 10000 }],
+                  }))
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-orange-200 text-[#EA580C] hover:bg-amber-50 text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Tambah Tarif Jenjang
+              </button>
+            </div>
+
+            <datalist id="tarif-jenjang-list">
+              {jenjangMapelOptions.map((o) => (
+                <option key={o.value} value={o.value} />
+              ))}
+              <option value="SD" />
+              <option value="SMP" />
+              <option value="SMA" />
+              <option value="MEC" />
+              <option value="SNBT" />
+              <option value="TKA" />
+            </datalist>
+
+            {(form.tarif_jenjang || []).length > 0 && (
+              <div className="space-y-2">
+                {form.tarif_jenjang.map((row, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-xl border border-slate-200">
+                    <div className="col-span-12 sm:col-span-4">
+                      <input
+                        type="text"
+                        list="tarif-jenjang-list"
+                        placeholder="Jenjang (cth: SMA, MEC)"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                        value={row.jenjang}
+                        onChange={(e) => {
+                          const next = [...form.tarif_jenjang];
+                          next[idx] = { ...next[idx], jenjang: e.target.value };
+                          setForm((f) => ({ ...f, tarif_jenjang: next }));
+                        }}
+                      />
+                    </div>
+                    <div className="col-span-5 sm:col-span-4">
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Honor (Rp)"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                        value={row.tarif}
+                        onChange={(e) => {
+                          const next = [...form.tarif_jenjang];
+                          next[idx] = { ...next[idx], tarif: e.target.value };
+                          setForm((f) => ({ ...f, tarif_jenjang: next }));
+                        }}
+                      />
+                    </div>
+                    <div className="col-span-5 sm:col-span-3">
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Tdk hadir (Rp)"
+                        title="Tarif jika siswa tidak hadir"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                        value={row.tarif_tidak_hadir}
+                        onChange={(e) => {
+                          const next = [...form.tarif_jenjang];
+                          next[idx] = { ...next[idx], tarif_tidak_hadir: e.target.value };
+                          setForm((f) => ({ ...f, tarif_jenjang: next }));
+                        }}
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = form.tarif_jenjang.filter((_, i) => i !== idx);
+                          setForm((f) => ({ ...f, tarif_jenjang: next }));
+                        }}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        title="Hapus baris"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {!editing && (

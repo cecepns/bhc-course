@@ -257,7 +257,6 @@ export function PembayaranPage() {
                 onChange={(val) => setForm((f) => ({ ...f, jenis_pembayaran: val }))}
                 options={[
                   { value: 'spp', label: 'SPP Bulanan' },
-                  { value: 'paket_spp', label: 'Paket SPP' },
                   { value: 'pendaftaran', label: 'Pendaftaran' },
                   { value: 'modul', label: 'Modul' },
                   { value: 'lainnya', label: 'Lainnya' },

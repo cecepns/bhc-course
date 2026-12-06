@@ -25,6 +25,8 @@ const INITIAL_FORM = {
   jam_mulai: '09:00',
   jam_selesai: '10:00',
   ruangan: 'Ruang Ceria 1',
+  tarif_honor: '',
+  tarif_honor_batal: '',
   status: 'aktif',
 };
 
@@ -98,6 +100,8 @@ export function KelasPage() {
       jam_mulai: formatJam(r.jam_mulai),
       jam_selesai: formatJam(r.jam_selesai),
       ruangan: r.ruangan || '',
+      tarif_honor: r.tarif_honor != null ? Number(r.tarif_honor) : '',
+      tarif_honor_batal: r.tarif_honor_batal != null ? Number(r.tarif_honor_batal) : '',
       status: r.status,
     });
     setModalOpen(true);
@@ -130,7 +134,10 @@ export function KelasPage() {
       render: (r) => (
         <div>
           <p className="font-semibold text-slate-900">{r.nama_kelas}</p>
-          <p className="text-xs text-slate-500">{r.nama_program}</p>
+          <p className="text-xs text-slate-500">
+            {r.nama_program}
+            {r.tarif_honor ? ` • Honor: ${formatRupiah(r.tarif_honor)}` : ''}
+          </p>
         </div>
       ),
     },
@@ -156,7 +163,7 @@ export function KelasPage() {
         </div>
       ),
     },
-    { key: 'nama_guru', label: 'Guru Wali' },
+    { key: 'nama_guru', label: 'Tentor Wali' },
     {
       key: 'aksi',
       label: 'Aksi',
@@ -271,13 +278,13 @@ export function KelasPage() {
                 required
               />
             </FormField>
-            <FormField label="Guru Wali">
+            <FormField label="Tentor Wali">
               <AsyncApiSelect
                 endpoint={API_ENDPOINTS.GURU.LIST}
                 params={{ status: 'aktif' }}
                 value={form.guru_id}
                 selectedLabel={editing?.nama_guru}
-                placeholder="Cari nama guru..."
+                placeholder="Cari nama tentor..."
                 mapOption={(g) => ({ value: g.id, label: g.nama, data: g })}
                 onChange={(val) => setForm((f) => ({ ...f, guru_id: val }))}
               />
@@ -319,6 +326,26 @@ export function KelasPage() {
                 />
               </FormField>
             </div>
+            <FormField label="Honor Khusus Kelas / Sesi (Opsional)">
+              <input
+                type="number"
+                min="0"
+                placeholder="Kosongkan untuk ikut tarif jenjang tentor"
+                className={inputClass}
+                value={form.tarif_honor}
+                onChange={(e) => setForm((f) => ({ ...f, tarif_honor: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Honor Jika Siswa Tdk Hadir (Opsional)">
+              <input
+                type="number"
+                min="0"
+                placeholder="Default: Rp 10.000 / tarif jenjang"
+                className={inputClass}
+                value={form.tarif_honor_batal}
+                onChange={(e) => setForm((f) => ({ ...f, tarif_honor_batal: e.target.value }))}
+              />
+            </FormField>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
