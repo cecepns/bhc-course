@@ -3763,6 +3763,22 @@ app.delete(
   })
 );
 
+function deriveMapelLabel(jabatan, rincianSesi = []) {
+  const fromPrograms = [
+    ...new Set(
+      (rincianSesi || [])
+        .map((s) => String(s?.nama_program || '').trim())
+        .filter(Boolean)
+    ),
+  ];
+  if (fromPrograms.length > 0) return fromPrograms.join(', ');
+  const cleaned = String(jabatan || '')
+    .replace(/^tentor\s+/i, '')
+    .replace(/^guru\s+/i, '')
+    .trim();
+  return cleaned || String(jabatan || '-');
+}
+
 app.get(
   '/api/gaji/rekap',
   authMiddleware,
@@ -3801,12 +3817,14 @@ app.get(
       const totalBonus = Number(kompRow.total_bonus);
       const totalKasbon = Number(kompRow.total_kasbon);
       const gajiBersih = Math.max(0, gajiPokok + totalBonus - totalKasbon);
+      const mapelLabel = deriveMapelLabel(g.jabatan, rincianSesi);
 
       result.push({
         guru_id: g.id,
         nip: g.nip,
         nama_guru: g.nama,
         jabatan: g.jabatan,
+        mapel_label: mapelLabel,
         skema_gaji: g.skema_gaji,
         hari_hadir: Number(hadirRow.hari_hadir),
         jumlah_pertemuan: jumlahPertemuan,
@@ -3905,6 +3923,7 @@ app.get(
 
     for (const r of rows) {
       r.rincian_sesi = await getRincianSesiTentor(r.guru_id, r.bulan, r.tahun);
+      r.mapel_label = deriveMapelLabel(r.jabatan, r.rincian_sesi);
     }
 
     sendPaginated(res, rows, countRow.total, page, limit);

@@ -13,7 +13,7 @@ import { useKategoriProgram } from '@/hooks/useKategoriProgram';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
-import { formatJam } from '@/utils/format';
+import { formatJam, formatRupiah } from '@/utils/format';
 
 const INITIAL_FORM = {
   nama_kelas: '',

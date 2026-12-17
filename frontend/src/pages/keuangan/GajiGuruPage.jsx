@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, CheckCircle2, Trash2, Printer, ShieldCheck, Wallet, Users, Clock } from 'lucide-react';
+import { Plus, CheckCircle2, Trash2, Printer, ShieldCheck, Wallet, Users, Clock, FileSpreadsheet } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
 import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
+import { HonorRekapSlipView } from '@/components/HonorRekapSlipView';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
@@ -15,6 +16,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost } from '@/utils/request';
 import { NAMA_BULAN, formatRupiah, formatTanggal } from '@/utils/format';
+import { buildHonorSheetRows } from '@/utils/honorSheet';
 import { printSlipGaji } from '@/utils/printReport';
 
 export function GajiGuruPage() {
@@ -348,15 +350,26 @@ export function GajiGuruPage() {
                     <td className="px-4 py-3 tabular-nums text-rose-600 font-semibold">-{formatRupiah(r.total_kasbon)}</td>
                     <td className="px-4 py-3 tabular-nums font-extrabold text-[#EA580C]">{formatRupiah(r.gaji_bersih)}</td>
                     <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openInputHonorModal(r)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-[#EA580C] text-white text-xs font-semibold transition-colors"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {r.status === 'dibayar' ? 'Edit / Update' : 'Input & Bayar'}
-                      </button>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSlipModal({ ...r, bulan, tahun })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-[#EA580C] border border-amber-200 text-xs font-semibold transition-colors"
+                          title="Lihat Rekap Rincian Kelas & Slip Honor"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          Rincian / Slip
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openInputHonorModal(r)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-[#EA580C] text-white text-xs font-semibold transition-colors"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {r.status === 'dibayar' ? 'Edit / Update' : 'Input & Bayar'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -516,16 +529,16 @@ export function GajiGuruPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {prosesModal.rincian_sesi.map((s, idx) => (
+                      {buildHonorSheetRows(prosesModal.rincian_sesi).map((s) => (
                         <tr
-                          key={s.id || idx}
-                          className={s.status_sesi === 'siswa_tidak_hadir' ? 'bg-rose-50 text-rose-700 font-semibold' : ''}
+                          key={s.id}
+                          className={s.isTidakHadir ? 'bg-[#EF4444] text-white font-semibold' : ''}
                         >
-                          <td className="px-3 py-1.5 tabular-nums">{idx + 1}</td>
-                          <td className="px-3 py-1.5">{s.hari}</td>
-                          <td className="px-3 py-1.5 tabular-nums">{formatTanggal(s.tanggal)}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{s.no}</td>
+                          <td className="px-3 py-1.5">{s.hariDisplay}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{s.tanggalDisplay}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums font-semibold">
-                            {formatRupiah(s.honor_nominal)}
+                            {s.nominalFormatted}
                           </td>
                           <td className="px-3 py-1.5">{s.keterangan}</td>
                         </tr>
@@ -567,6 +580,44 @@ export function GajiGuruPage() {
               </button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      {/* Modal Preview Rekap Rincian Sesi & Slip Honor Langsung */}
+      <Modal
+        open={Boolean(slipModal)}
+        onClose={() => setSlipModal(null)}
+        title={`Rekap & Slip Honor — ${slipModal?.nama_guru || ''}`}
+        size="xl"
+        footer={
+          slipModal && (
+            <div className="flex flex-wrap items-center justify-end gap-2 w-full no-print">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = slipModal;
+                  setSlipModal(null);
+                  openInputHonorModal(target);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {slipModal.status === 'dibayar' ? 'Edit / Update Honor' : 'Finalisasi & Bayar'}
+              </button>
+              <button
+                type="button"
+                onClick={() => printSlipGaji(slipModal)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold"
+              >
+                <Printer className="w-4 h-4" />
+                Cetak / Simpan PDF
+              </button>
+            </div>
+          )
+        }
+      >
+        {slipModal && (
+          <HonorRekapSlipView slip={slipModal} bulanOverride={bulan} tahunOverride={tahun} />
         )}
       </Modal>
     </Layout>
@@ -647,8 +698,8 @@ export function RegisterGajiPage() {
       <Modal
         open={Boolean(slipModal)}
         onClose={() => setSlipModal(null)}
-        title="Slip Honor Tentor Digital"
-        size="lg"
+        title={`Slip Honor Tentor Digital — ${slipModal?.nama_guru || ''}`}
+        size="xl"
         footer={
           <button type="button" onClick={() => printSlipGaji(slipModal)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-sm font-semibold no-print">
             <Printer className="w-4 h-4" />
@@ -656,69 +707,7 @@ export function RegisterGajiPage() {
           </button>
         }
       >
-        {slipModal && (
-          <div className="border border-slate-200 rounded-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-4">
-              <div>
-                <h4 className="font-bold text-slate-900">BHC COURSE</h4>
-                <p className="text-xs text-slate-500">Slip Honor Tentor • {NAMA_BULAN[slipModal.bulan - 1]} {slipModal.tahun}</p>
-              </div>
-              <span className="font-mono text-xs font-bold text-slate-600">{slipModal.no_slip}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-y-2 text-sm">
-              <span className="text-slate-500">Nama Tentor</span>
-              <span className="font-semibold text-right">{slipModal.nama_guru}</span>
-              <span className="text-slate-500">Skema</span>
-              <span className="font-medium text-right uppercase">{slipModal.skema_gaji} ({slipModal.jumlah_unit} {slipModal.skema_gaji === 'harian' ? 'hari' : 'sesi'})</span>
-              <span className="text-slate-500">Honor Mengajar Pokok</span>
-              <span className="font-medium text-right tabular-nums">{formatRupiah(slipModal.gaji_pokok)}</span>
-              <span className="text-slate-500">Bonus</span>
-              <span className="font-medium text-emerald-600 text-right tabular-nums">+{formatRupiah(slipModal.total_bonus)}</span>
-              <span className="text-slate-500">Kasbon / Potongan</span>
-              <span className="font-medium text-rose-600 text-right tabular-nums">-{formatRupiah(slipModal.total_kasbon)}</span>
-            </div>
-
-            {Array.isArray(slipModal.rincian_sesi) && slipModal.rincian_sesi.length > 0 && (
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <div className="bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
-                  Rincian Kelas &amp; Tanggal Mengajar ({slipModal.rincian_sesi.length} Sesi)
-                </div>
-                <div className="max-h-60 overflow-y-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-slate-50/80 sticky top-0 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                      <tr>
-                        <th className="px-3 py-2">No</th>
-                        <th className="px-3 py-2">Hari</th>
-                        <th className="px-3 py-2">Tanggal</th>
-                        <th className="px-3 py-2 text-right">Jumlah</th>
-                        <th className="px-3 py-2">Keterangan</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {slipModal.rincian_sesi.map((s, idx) => (
-                        <tr
-                          key={s.id || idx}
-                          className={s.status_sesi === 'siswa_tidak_hadir' ? 'bg-rose-50 text-rose-700 font-semibold' : ''}
-                        >
-                          <td className="px-3 py-1.5 tabular-nums">{idx + 1}</td>
-                          <td className="px-3 py-1.5">{s.hari}</td>
-                          <td className="px-3 py-1.5 tabular-nums">{formatTanggal(s.tanggal)}</td>
-                          <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{formatRupiah(s.honor_nominal)}</td>
-                          <td className="px-3 py-1.5">{s.keterangan}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            <div className="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between">
-              <span className="font-bold text-slate-900">Honor Bersih Diterima</span>
-              <span className="text-lg font-extrabold text-[#EA580C] tabular-nums">{formatRupiah(slipModal.gaji_bersih)}</span>
-            </div>
-          </div>
-        )}
+        {slipModal && <HonorRekapSlipView slip={slipModal} />}
       </Modal>
     </Layout>
   );

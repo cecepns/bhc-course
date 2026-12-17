@@ -1,4 +1,5 @@
 import { NAMA_BULAN, formatRupiah, formatTanggal } from './format';
+import { buildHonorSheetRows, resolveMapelLabel, splitHonorSheetColumns } from './honorSheet';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -431,66 +432,97 @@ export function printMonthlyReport(items, settings = {}) {
   openPrintIframe('Monthly_Report_Siswa', pagesHtml);
 }
 
+function renderPrintSideCells(entry) {
+  if (!entry) {
+    return `
+      <td style="border:1px solid #1e293b;padding:4px 6px;">&nbsp;</td>
+      <td style="border:1px solid #1e293b;padding:4px 6px;">&nbsp;</td>
+      <td style="border:1px solid #1e293b;padding:4px 6px;">&nbsp;</td>
+      <td style="border:1px solid #1e293b;padding:4px 6px;">&nbsp;</td>
+      <td style="border:1px solid #1e293b;padding:4px 6px;">&nbsp;</td>
+    `;
+  }
+  const hi = entry.isTidakHadir ? 'background:#ef4444;color:#ffffff;font-weight:700;' : '';
+  return `
+    <td style="border:1px solid #1e293b;padding:4px 6px;text-align:center;">${entry.no}</td>
+    <td style="border:1px solid #1e293b;padding:4px 6px;white-space:nowrap;">${escapeHtml(entry.hariDisplay)}</td>
+    <td style="border:1px solid #1e293b;padding:4px 6px;text-align:right;white-space:nowrap;">${escapeHtml(entry.tanggalDisplay)}</td>
+    <td style="border:1px solid #1e293b;padding:4px 6px;text-align:right;white-space:nowrap;${hi}">${escapeHtml(entry.nominalFormatted)}</td>
+    <td style="border:1px solid #1e293b;padding:4px 6px;text-align:center;font-weight:700;${hi}">${escapeHtml(entry.keterangan)}</td>
+  `;
+}
+
 export function printSlipGaji(slip, settings = {}) {
   if (!slip) return;
-  const bulanNama = NAMA_BULAN[(slip.bulan || 1) - 1];
+  const bulanNama = NAMA_BULAN[(slip.bulan || 1) - 1] || '';
   const unitLabel = slip.skema_gaji === 'harian' ? 'Hari Hadir' : 'Pertemuan';
-  const sesiList = Array.isArray(slip.rincian_sesi) ? slip.rincian_sesi : [];
-  const totalSesiNominal = sesiList.reduce((acc, s) => acc + Number(s.honor_nominal || 0), 0);
+  const mapelLabel = resolveMapelLabel(slip);
+  const sheetRows = buildHonorSheetRows(slip.rincian_sesi);
+  const { isTwoCol, pairedRows } = splitHonorSheetColumns(sheetRows);
+  const totalSesiNominal = sheetRows.reduce((acc, r) => acc + r.nominal, 0);
+  const hasAdjustments = Number(slip.total_bonus || 0) > 0 || Number(slip.total_kasbon || 0) > 0;
+
+  const thStyle =
+    'border:1px solid #0f172a;background:#ffff00;color:#0f172a;padding:5px 6px;text-align:center;font-size:11px;font-weight:800;white-space:nowrap;';
 
   const rincianSesiHtml =
-    sesiList.length > 0
+    sheetRows.length > 0
       ? `
-      <h3 class="section-title">Rincian Jadwal &amp; Honor Mengajar (${bulanNama} ${slip.tahun})</h3>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:40px;text-align:center;">No</th>
-            <th style="width:85px;">Hari</th>
-            <th style="width:110px;">Tanggal</th>
-            <th class="num" style="width:115px;">Jumlah</th>
-            <th>Keterangan (Kelas)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${sesiList
-            .map(
-              (s, i) => `
-            <tr style="${s.status_sesi === 'siswa_tidak_hadir' ? 'background:#fee2e2;color:#b91c1c;font-weight:700;' : ''}">
-              <td style="text-align:center;">${i + 1}</td>
-              <td>${escapeHtml(s.hari || '-')}</td>
-              <td>${escapeHtml(formatTanggal(s.tanggal))}</td>
-              <td class="num">${formatRupiah(s.honor_nominal)}</td>
-              <td>${escapeHtml(s.keterangan || s.nama_kelas || '-')}</td>
-            </tr>`
-            )
-            .join('')}
-          <tr class="total-row">
-            <td colspan="3">JUMLAH (${sesiList.length} Sesi)</td>
-            <td class="num text-brand">${formatRupiah(totalSesiNominal)}</td>
-            <td></td>
-          </tr>
-        </tbody>
-      </table>`
+      <div style="margin-bottom:14px;">
+        <div style="text-align:center;font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">
+          BULAN ${escapeHtml(bulanNama.toUpperCase())} ${escapeHtml(slip.tahun)}
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;">
+          <span>Tentor : ${escapeHtml(slip.nama_guru)}</span>
+          <span>Mapel : ${escapeHtml(mapelLabel)}</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+          <thead>
+            <tr>
+              <th style="${thStyle}">No</th>
+              <th style="${thStyle}">Hari</th>
+              <th style="${thStyle}">Tanggal</th>
+              <th style="${thStyle}">JUMLAH</th>
+              <th style="${thStyle}">Keterangan</th>
+              ${
+                isTwoCol
+                  ? `
+              <th style="${thStyle}">No</th>
+              <th style="${thStyle}">Hari</th>
+              <th style="${thStyle}">Tanggal</th>
+              <th style="${thStyle}">JUMLAH</th>
+              <th style="${thStyle}">Keterangan</th>
+              `
+                  : ''
+              }
+            </tr>
+          </thead>
+          <tbody>
+            ${pairedRows
+              .map(
+                (pair) => `
+              <tr>
+                ${renderPrintSideCells(pair.left)}
+                ${isTwoCol ? renderPrintSideCells(pair.right) : ''}
+              </tr>`
+              )
+              .join('')}
+            <tr style="background:#fce4d6;font-weight:800;">
+              <td colspan="${isTwoCol ? 9 : 4}" style="border:1px solid #0f172a;padding:6px;text-align:center;font-size:12px;">
+                JUMLAH
+              </td>
+              <td style="border:1px solid #0f172a;padding:6px;text-align:right;white-space:nowrap;font-size:12px;">
+                ${escapeHtml(formatRupiah(totalSesiNominal))}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`
       : '';
 
-  const html = `
-    <div class="page">
-      ${getKopSuratHtml(settings)}
-      <div class="doc-header">
-        <div class="doc-title">Slip Honor Tentor / Pengajar</div>
-        <div class="doc-meta">No. Slip: ${escapeHtml(slip.no_slip)} &bull; Periode: ${bulanNama} ${slip.tahun}</div>
-      </div>
-
-      <div class="info-grid">
-        <div class="info-row"><span class="info-label">Nama Tentor</span><span class="info-val">${escapeHtml(slip.nama_guru)}</span></div>
-        <div class="info-row"><span class="info-label">NIP / Jabatan</span><span class="info-val">${escapeHtml(slip.nip || '-')} • ${escapeHtml(slip.jabatan || 'Tentor')}</span></div>
-        <div class="info-row"><span class="info-label">Skema Honor</span><span class="info-val">${slip.skema_gaji === 'harian' ? 'Harian' : 'Per Pertemuan'}</span></div>
-        <div class="info-row"><span class="info-label">Tanggal Bayar</span><span class="info-val">${formatTanggal(slip.tanggal_bayar)}</span></div>
-      </div>
-
-      ${rincianSesiHtml}
-
+  const ringkasanHtml =
+    hasAdjustments || sheetRows.length === 0
+      ? `
       <table>
         <thead>
           <tr>
@@ -516,7 +548,21 @@ export function printSlipGaji(slip, settings = {}) {
             <td class="num text-brand" style="font-size:14px;">${formatRupiah(slip.gaji_bersih)}</td>
           </tr>
         </tbody>
-      </table>
+      </table>`
+      : '';
+
+  const slipMetaLine = slip.no_slip
+    ? `No. Slip: ${escapeHtml(slip.no_slip)} &bull; Dibayar: ${formatTanggal(slip.tanggal_bayar)}`
+    : `Periode: ${bulanNama} ${slip.tahun} &bull; Rekap Rincian Kelas Berjalan`;
+
+  const html = `
+    <div class="page">
+      ${getKopSuratHtml(settings)}
+      <div class="doc-meta" style="text-align:center;margin-bottom:10px;">${slipMetaLine}</div>
+
+      ${rincianSesiHtml}
+
+      ${ringkasanHtml}
 
       ${slip.catatan ? `<p style="font-size:11px;color:#475569;">Catatan: ${escapeHtml(slip.catatan)}</p>` : ''}
 
@@ -535,7 +581,7 @@ export function printSlipGaji(slip, settings = {}) {
     </div>
   `;
 
-  openPrintIframe(`Slip_Honor_${slip.no_slip}`, html);
+  openPrintIframe(`Slip_Honor_${slip.no_slip || slip.nama_guru || 'Tentor'}`, html);
 }
 
 export function printKuitansiHtml(pembayaran, settings = {}, namaPenerima = 'Admin BHC COURSE') {
