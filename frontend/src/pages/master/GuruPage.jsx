@@ -420,9 +420,9 @@ export function GuruPage() {
             )}
           </div>
 
-          {!editing && (
+          {(!editing || !editing.username) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-              <FormField label="Buat Username Login (Opsional)">
+              <FormField label={editing ? 'Buat Akun Login Tentor (Opsional)' : 'Buat Username Login (Opsional)'}>
                 <input
                   type="text"
                   placeholder="cth: guru_nadya"

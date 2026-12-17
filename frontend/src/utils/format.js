@@ -82,6 +82,13 @@ export function getAssetUrl(path) {
   return `${base}${path}`;
 }
 
+export function toTitleCaseName(str) {
+  if (!str) return '';
+  return String(str)
+    .toLowerCase()
+    .replace(/\b([a-z\u00C0-\u024F])/g, (char) => char.toUpperCase());
+}
+
 export function haversineDistance(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const R = 6371000;

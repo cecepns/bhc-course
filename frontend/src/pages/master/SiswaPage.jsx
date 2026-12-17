@@ -13,7 +13,7 @@ import { AppDatePicker } from '@/components/AppDatePicker';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
-import { formatRupiah, formatTanggal } from '@/utils/format';
+import { formatRupiah, formatTanggal, toTitleCaseName } from '@/utils/format';
 
 const INITIAL_FORM = {
   nama_siswa: '',
@@ -22,9 +22,13 @@ const INITIAL_FORM = {
   jenis_kelamin: 'L',
   program_id: '',
   kelas_id: '',
+  kelas_ids: [],
   ortu_user_id: '',
+  asal_sekolah: '',
   nama_ortu: '',
+  no_hp_siswa: '',
   no_hp_ortu: '',
+  skema_bayar: 'bulanan',
   alamat: '',
   tanggal_mulai: new Date().toISOString().slice(0, 10),
   tanggal_jatuh_tempo: new Date().getDate(),
@@ -111,16 +115,25 @@ export function SiswaPage() {
 
   const openEdit = (row) => {
     setEditing(row);
+    const existingKelasIds = Array.isArray(row.kelas_list) && row.kelas_list.length > 0
+      ? row.kelas_list.map((k) => Number(k.kelas_id))
+      : row.kelas_id
+        ? [Number(row.kelas_id)]
+        : [];
     setForm({
-      nama_siswa: row.nama_siswa || '',
-      nama_panggilan: row.nama_panggilan || '',
+      nama_siswa: toTitleCaseName(row.nama_siswa || ''),
+      nama_panggilan: toTitleCaseName(row.nama_panggilan || ''),
       tanggal_lahir: row.tanggal_lahir || '',
       jenis_kelamin: row.jenis_kelamin || 'L',
       program_id: row.program_id || '',
       kelas_id: row.kelas_id || '',
+      kelas_ids: existingKelasIds,
       ortu_user_id: row.ortu_user_id || '',
+      asal_sekolah: row.asal_sekolah || '',
       nama_ortu: row.nama_ortu || '',
+      no_hp_siswa: row.no_hp_siswa || row.no_hp_ortu || '',
       no_hp_ortu: row.no_hp_ortu || '',
+      skema_bayar: row.skema_bayar || 'bulanan',
       alamat: row.alamat || '',
       tanggal_mulai: row.tanggal_mulai || '',
       tanggal_jatuh_tempo: row.tanggal_jatuh_tempo || 10,
@@ -132,8 +145,8 @@ export function SiswaPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.nama_siswa || !form.program_id || !form.nama_ortu || !form.no_hp_ortu) {
-      toast.error('Lengkapi semua kolom wajib');
+    if (!form.nama_siswa || !form.program_id || !form.no_hp_siswa) {
+      toast.error('Nama siswa, program, dan No WhatsApp Siswa wajib diisi');
       return;
     }
     setSaving(true);
@@ -204,11 +217,15 @@ export function SiswaPage() {
             // Ignore
           }
         }
+        const kelasNames =
+          Array.isArray(r.kelas_list) && r.kelas_list.length > 0
+            ? r.kelas_list.map((k) => k.nama_kelas).join(', ')
+            : r.nama_kelas || 'Belum pilih kelas';
         return (
           <div>
             <p className="font-medium text-slate-800">{extraMapel || r.nama_program || '-'}</p>
             <p className="text-xs text-slate-500">
-              {r.nama_kelas || 'Belum pilih kelas'}
+              {kelasNames}
               {r.catatan_pendaftaran ? ` • Sekelas: ${r.catatan_pendaftaran}` : ''}
             </p>
           </div>
@@ -217,21 +234,33 @@ export function SiswaPage() {
     },
     {
       key: 'ortu',
-      label: 'Orang Tua / WA',
+      label: 'Sekolah & WhatsApp',
       render: (r) => (
         <div>
-          <p className="text-slate-800 font-medium">{r.nama_ortu}</p>
-          <p className="text-xs text-slate-500">{r.no_hp_ortu}</p>
+          <p className="text-slate-800 font-medium">{r.asal_sekolah || r.nama_ortu || '-'}</p>
+          <p className="text-xs text-slate-500">
+            Siswa: {r.no_hp_siswa || r.no_hp_ortu || '-'}
+            {r.no_hp_ortu && r.no_hp_siswa && r.no_hp_ortu !== r.no_hp_siswa ? ` • Ortu: ${r.no_hp_ortu}` : ''}
+          </p>
         </div>
       ),
     },
     {
       key: 'jatuh_tempo',
-      label: 'SPP & Jatuh Tempo',
+      label: 'Biaya & Skema',
       render: (r) => (
         <div>
-          <p className="font-semibold text-slate-900 tabular-nums">{formatRupiah(r.spp_nominal)}</p>
-          <p className="text-xs text-slate-500">Setiap tgl {r.tanggal_jatuh_tempo} • Mulai {formatTanggal(r.tanggal_mulai)}</p>
+          <p className="font-semibold text-slate-900 tabular-nums">
+            {formatRupiah(r.spp_nominal)}{' '}
+            <span className="text-[11px] font-semibold text-[#EA580C]">
+              ({r.skema_bayar === 'per_pertemuan' ? 'Per Pertemuan' : 'Bulanan'})
+            </span>
+          </p>
+          <p className="text-xs text-slate-500">
+            {r.skema_bayar === 'per_pertemuan'
+              ? `Bayar setiap datang • Mulai ${formatTanggal(r.tanggal_mulai)}`
+              : `Setiap tgl ${r.tanggal_jatuh_tempo} • Mulai ${formatTanggal(r.tanggal_mulai)}`}
+          </p>
         </div>
       ),
     },
@@ -338,7 +367,7 @@ export function SiswaPage() {
                 type="text"
                 className={inputClass}
                 value={form.nama_siswa}
-                onChange={(e) => setForm((f) => ({ ...f, nama_siswa: e.target.value }))}
+                onChange={(e) => setForm((f) => ({ ...f, nama_siswa: toTitleCaseName(e.target.value) }))}
                 required
               />
             </FormField>
@@ -347,7 +376,7 @@ export function SiswaPage() {
                 type="text"
                 className={inputClass}
                 value={form.nama_panggilan}
-                onChange={(e) => setForm((f) => ({ ...f, nama_panggilan: e.target.value }))}
+                onChange={(e) => setForm((f) => ({ ...f, nama_panggilan: toTitleCaseName(e.target.value) }))}
               />
             </FormField>
             <FormField label="Jenis Kelamin">
@@ -388,38 +417,61 @@ export function SiswaPage() {
                 }
               />
             </FormField>
-            <FormField label="Kelas (Cek Kapasitas)">
-              <AsyncApiSelect
-                endpoint={API_ENDPOINTS.KELAS.LIST}
-                params={{ status: 'aktif' }}
-                value={form.kelas_id}
-                selectedLabel={editing?.nama_kelas}
-                placeholder="Cari kelas..."
-                mapOption={(k) => ({
-                  value: k.id,
-                  label: `${k.nama_kelas} (${k.terisi}/${k.kapasitas_maksimal} terisi)`,
-                  data: k,
-                })}
-                onChange={(val) => setForm((f) => ({ ...f, kelas_id: val }))}
+            <FormField label="Kelas yang Diikuti (Bisa Lebih dari 1)">
+              <AppSelect
+                isMulti
+                value={form.kelas_ids}
+                placeholder="Pilih 1 atau beberapa kelas..."
+                options={classes.map((k) => ({
+                  value: Number(k.id),
+                  label: `${k.nama_kelas} (${k.terisi}/${k.kapasitas_maksimal})`,
+                }))}
+                onChange={(vals) =>
+                  setForm((f) => ({
+                    ...f,
+                    kelas_ids: Array.isArray(vals) ? vals : [],
+                    kelas_id: Array.isArray(vals) && vals.length > 0 ? vals[0] : '',
+                  }))
+                }
               />
             </FormField>
-            <FormField label="Nama Orang Tua / Wali" required>
+            <FormField label="Asal Sekolah">
               <input
                 type="text"
+                placeholder="cth: SMAN 1 Kencong"
                 className={inputClass}
-                value={form.nama_ortu}
-                onChange={(e) => setForm((f) => ({ ...f, nama_ortu: e.target.value }))}
-                required
+                value={form.asal_sekolah}
+                onChange={(e) => setForm((f) => ({ ...f, asal_sekolah: e.target.value }))}
               />
             </FormField>
-            <FormField label="No. HP / WhatsApp Ortu" required>
+            <FormField label="No WhatsApp Siswa" required>
               <input
                 type="text"
                 placeholder="0812..."
                 className={inputClass}
+                value={form.no_hp_siswa}
+                onChange={(e) => setForm((f) => ({ ...f, no_hp_siswa: e.target.value }))}
+                required
+              />
+            </FormField>
+            <FormField label="No WhatsApp Orangtua (Opsional)">
+              <input
+                type="text"
+                placeholder="0812... (boleh kosong)"
+                className={inputClass}
                 value={form.no_hp_ortu}
                 onChange={(e) => setForm((f) => ({ ...f, no_hp_ortu: e.target.value }))}
-                required
+              />
+            </FormField>
+            <FormField label="Skema Pembayaran">
+              <AppSelect
+                value={form.skema_bayar}
+                onChange={(val) => setForm((f) => ({ ...f, skema_bayar: val }))}
+                options={[
+                  { value: 'bulanan', label: 'Regular (Setiap Bulan)' },
+                  { value: 'per_pertemuan', label: 'Privat (Setiap Datang Les)' },
+                ]}
+                isSearchable={false}
               />
             </FormField>
             <FormField label="Tautkan Akun Portal Ortu">

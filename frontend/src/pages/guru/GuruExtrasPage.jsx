@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, School, Clock } from 'lucide-react';
+import { Plus, School, Clock, Users, ChevronRight } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -18,6 +18,9 @@ export function GuruJadwalPage() {
   const { user } = useAuth();
   const [kelasList, setKelasList] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedKelas, setSelectedKelas] = useState(null);
+  const [siswaKelas, setSiswaKelas] = useState([]);
+  const [loadingSiswa, setLoadingSiswa] = useState(false);
 
   useEffect(() => {
     requestGet(API_ENDPOINTS.KELAS.LIST, { limit: 100, guru_id: user?.guru_id || '' })
@@ -26,27 +29,51 @@ export function GuruJadwalPage() {
       .finally(() => setLoading(false));
   }, [user?.guru_id]);
 
+  const openKelasDetail = async (k) => {
+    setSelectedKelas(k);
+    setLoadingSiswa(true);
+    try {
+      const res = await requestGet(API_ENDPOINTS.KELAS.SISWA(k.id));
+      setSiswaKelas(res.data || []);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setLoadingSiswa(false);
+    }
+  };
+
   return (
     <Layout title="Jadwal Mengajar Saya">
-      <PageHeader title="Jadwal Kelas & Mengajar" />
+      <PageHeader
+        title="Jadwal Kelas & Mengajar"
+        subtitle="Klik kartu kelas untuk melihat daftar siswa, status kehadiran on-time, dan catatan perkembangan"
+      />
       {loading ? (
         <div className="h-40 rounded-2xl bg-slate-200/70 animate-pulse" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {kelasList.map((k) => (
-            <div key={k.id} className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
+            <button
+              key={k.id}
+              type="button"
+              onClick={() => openKelasDetail(k)}
+              className="text-left bg-white rounded-2xl border border-slate-200/80 hover:border-orange-300 hover:shadow-md p-5 shadow-xs space-y-3 transition-all"
+            >
               <div className="flex items-center justify-between">
                 <StatusBadge status={k.kategori} />
                 <span className="text-xs font-bold text-slate-500 tabular-nums">
                   {k.terisi} / {k.kapasitas_maksimal} Siswa
                 </span>
               </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <School className="w-4 h-4 text-[#EA580C]" />
-                  {k.nama_kelas}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">{k.nama_program}</p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <School className="w-4 h-4 text-[#EA580C]" />
+                    {k.nama_kelas}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{k.nama_program}</p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
               </div>
               <div className="text-xs text-slate-600 pt-2 border-t border-slate-100 space-y-1">
                 <p className="flex items-center gap-1.5 font-medium">
@@ -55,10 +82,55 @@ export function GuruJadwalPage() {
                 </p>
                 <p>Ruangan: {k.ruangan}</p>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
+
+      <Modal
+        open={Boolean(selectedKelas)}
+        onClose={() => setSelectedKelas(null)}
+        title={`Daftar Siswa — ${selectedKelas?.nama_kelas || ''}`}
+        size="lg"
+      >
+        {loadingSiswa ? (
+          <div className="h-32 rounded-xl bg-slate-100 animate-pulse" />
+        ) : siswaKelas.length === 0 ? (
+          <div className="py-8 text-center text-sm text-slate-400">
+            <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
+            Belum ada siswa terdaftar di kelas ini.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+            {siswaKelas.map((s, idx) => (
+              <div key={s.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    {idx + 1}. {s.nama_siswa}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {s.asal_sekolah || '-'} • {s.no_hp_siswa || s.no_hp_ortu || '-'}
+                  </p>
+                  {s.catatan_terakhir && (
+                    <p className="text-xs text-slate-600 italic mt-1">Catatan terakhir: “{s.catatan_terakhir}”</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {s.absensi_terakhir_status ? (
+                    <>
+                      <StatusBadge status={s.absensi_terakhir_status} />
+                      {s.absensi_terakhir_durasi && <StatusBadge status={s.absensi_terakhir_durasi} />}
+                      <span className="text-[11px] text-slate-400">{formatTanggal(s.absensi_terakhir_tanggal)}</span>
+                    </>
+                  ) : (
+                    <span className="text-xs text-slate-400">Belum ada riwayat absen</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </Layout>
   );
 }
