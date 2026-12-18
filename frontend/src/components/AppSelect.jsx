@@ -82,24 +82,36 @@ export function AppSelect({
   value,
   onChange,
   placeholder = 'Pilih...',
+  isMulti = false,
   isClearable = false,
   isDisabled = false,
   isSearchable = true,
   menuPlacement = 'auto',
   className = '',
 }) {
-  const selectedOption = useMemo(
-    () => options.find((opt) => String(opt.value) === String(value ?? '')) || null,
-    [options, value]
-  );
+  const selectedOption = useMemo(() => {
+    if (isMulti) {
+      const vals = Array.isArray(value) ? value.map(String) : [];
+      return options.filter((opt) => vals.includes(String(opt.value)));
+    }
+    return options.find((opt) => String(opt.value) === String(value ?? '')) || null;
+  }, [options, value, isMulti]);
 
   return (
     <Select
       className={className}
       options={options}
       value={selectedOption}
-      onChange={(opt) => onChange?.(opt ? opt.value : '', opt || null)}
+      onChange={(opt) => {
+        if (isMulti) {
+          const list = Array.isArray(opt) ? opt : [];
+          onChange?.(list.map((o) => o.value), list);
+          return;
+        }
+        onChange?.(opt ? opt.value : '', opt || null);
+      }}
       placeholder={placeholder}
+      isMulti={isMulti}
       isClearable={isClearable}
       isDisabled={isDisabled}
       isSearchable={isSearchable}
