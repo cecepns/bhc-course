@@ -14,27 +14,72 @@ import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet, requestPost } from '@/utils/request';
 import { NAMA_BULAN, formatJam, formatRupiah, formatTanggal } from '@/utils/format';
 
+const HARI_ORDER = {
+  senin: 1,
+  selasa: 2,
+  rabu: 3,
+  kamis: 4,
+  jumat: 5,
+  sabtu: 6,
+  minggu: 7,
+};
+
+function getHariRank(hariStr) {
+  const lower = String(hariStr || '').toLowerCase();
+  for (const [key, rank] of Object.entries(HARI_ORDER)) {
+    if (lower.includes(key)) return rank;
+  }
+  return 99;
+}
+
 export function GuruJadwalPage() {
   const { user } = useAuth();
   const [kelasList, setKelasList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedKelas, setSelectedKelas] = useState(null);
-  const [siswaKelas, setSiswaKelas] = useState([]);
   const [loadingSiswa, setLoadingSiswa] = useState(false);
+  const [savingAbsen, setSavingAbsen] = useState(false);
+  const [tanggalBelajar, setTanggalBelajar] = useState(new Date().toISOString().slice(0, 10));
+  const [materiHariIni, setMateriHariIni] = useState('');
+  const [siswaRows, setSiswaRows] = useState([]);
 
   useEffect(() => {
     requestGet(API_ENDPOINTS.KELAS.LIST, { limit: 100, guru_id: user?.guru_id || '' })
-      .then((res) => setKelasList(res.data || []))
+      .then((res) => {
+        const sorted = [...(res.data || [])].sort((a, b) => {
+          const dayDiff = getHariRank(a.hari) - getHariRank(b.hari);
+          if (dayDiff !== 0) return dayDiff;
+          const timeDiff = String(a.jam_mulai || '').localeCompare(String(b.jam_mulai || ''));
+          if (timeDiff !== 0) return timeDiff;
+          return Number(a.id) - Number(b.id);
+        });
+        setKelasList(sorted);
+      })
       .catch((err) => toast.error(getErrorMessage(err)))
       .finally(() => setLoading(false));
   }, [user?.guru_id]);
 
   const openKelasDetail = async (k) => {
     setSelectedKelas(k);
+    setTanggalBelajar(new Date().toISOString().slice(0, 10));
+    setMateriHariIni('');
     setLoadingSiswa(true);
     try {
       const res = await requestGet(API_ENDPOINTS.KELAS.SISWA(k.id));
-      setSiswaKelas(res.data || []);
+      const defaultDatang = k.jam_mulai ? String(k.jam_mulai).slice(0, 5) : '09:00';
+      const defaultPulang = k.jam_selesai ? String(k.jam_selesai).slice(0, 5) : '10:30';
+      setSiswaRows(
+        (res.data || []).map((s) => ({
+          siswa_id: s.id,
+          nama_siswa: s.nama_siswa,
+          status: 'hadir',
+          jam_datang: defaultDatang,
+          jam_pulang: defaultPulang,
+          catatan_guru: '',
+          absensi_terakhir_status: s.absensi_terakhir_status,
+          absensi_terakhir_durasi: s.absensi_terakhir_durasi,
+        }))
+      );
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -42,11 +87,43 @@ export function GuruJadwalPage() {
     }
   };
 
+  const handleSimpanAbsensiKelas = async (e) => {
+    e.preventDefault();
+    if (!selectedKelas) return;
+    if (!materiHariIni.trim()) {
+      toast.error('Materi belajar wajib diisi');
+      return;
+    }
+    setSavingAbsen(true);
+    try {
+      await requestPost(API_ENDPOINTS.MONITOR_HARIAN.LIST, {
+        tanggal: tanggalBelajar,
+        kelas_id: selectedKelas.id,
+        guru_id: user?.guru_id || selectedKelas.guru_id,
+        materi_hari_ini: materiHariIni.trim(),
+        status_sesi: 'terlaksana',
+        siswa_absensi: siswaRows.map((s) => ({
+          siswa_id: s.siswa_id,
+          status: s.status,
+          jam_datang: s.status === 'hadir' ? s.jam_datang : null,
+          jam_pulang: s.status === 'hadir' ? s.jam_pulang : null,
+          catatan_guru: s.catatan_guru,
+        })),
+      });
+      toast.success('Absensi & catatan tentor berhasil disimpan');
+      setSelectedKelas(null);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSavingAbsen(false);
+    }
+  };
+
   return (
     <Layout title="Jadwal Mengajar Saya ">
       <PageHeader
         title="Jadwal Kelas & Mengajar"
-        subtitle="Klik kartu kelas untuk melihat daftar siswa, status kehadiran on-time, dan catatan perkembangan"
+        subtitle="Klik kartu kelas untuk mencatat tanggal belajar, materi, status kehadiran siswa, dan catatan tentor"
       />
       {loading ? (
         <div className="h-40 rounded-2xl bg-slate-200/70 animate-pulse" />
@@ -90,45 +167,103 @@ export function GuruJadwalPage() {
       <Modal
         open={Boolean(selectedKelas)}
         onClose={() => setSelectedKelas(null)}
-        title={`Daftar Siswa — ${selectedKelas?.nama_kelas || ''}`}
+        title={`Absensi & Catatan Kelas — ${selectedKelas?.nama_kelas || ''}`}
         size="lg"
       >
         {loadingSiswa ? (
           <div className="h-32 rounded-xl bg-slate-100 animate-pulse" />
-        ) : siswaKelas.length === 0 ? (
-          <div className="py-8 text-center text-sm text-slate-400">
-            <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
-            Belum ada siswa terdaftar di kelas ini.
-          </div>
         ) : (
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-            {siswaKelas.map((s, idx) => (
-              <div key={s.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
-                <div>
-                  <p className="text-sm font-bold text-slate-900">
-                    {idx + 1}. {s.nama_siswa}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {s.asal_sekolah || '-'} • {s.no_hp_siswa || s.no_hp_ortu || '-'}
-                  </p>
-                  {s.catatan_terakhir && (
-                    <p className="text-xs text-slate-600 italic mt-1">Catatan terakhir: “{s.catatan_terakhir}”</p>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  {s.absensi_terakhir_status ? (
-                    <>
-                      <StatusBadge status={s.absensi_terakhir_status} />
-                      {s.absensi_terakhir_durasi && <StatusBadge status={s.absensi_terakhir_durasi} />}
-                      <span className="text-[11px] text-slate-400">{formatTanggal(s.absensi_terakhir_tanggal)}</span>
-                    </>
-                  ) : (
-                    <span className="text-xs text-slate-400">Belum ada riwayat absen</span>
-                  )}
-                </div>
+          <form onSubmit={handleSimpanAbsensiKelas} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Tanggal Belajar" required>
+                <AppDatePicker value={tanggalBelajar} onChange={setTanggalBelajar} required />
+              </FormField>
+              <FormField label="Materi" required>
+                <input
+                  type="text"
+                  placeholder="Materi yang diajarkan hari ini..."
+                  className={inputClass}
+                  value={materiHariIni}
+                  onChange={(e) => setMateriHariIni(e.target.value)}
+                  required
+                />
+              </FormField>
+            </div>
+
+            {siswaRows.length === 0 ? (
+              <div className="py-8 text-center text-sm text-slate-400 border border-slate-200 rounded-xl">
+                <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                Belum ada siswa terdaftar di kelas ini.
               </div>
-            ))}
-          </div>
+            ) : (
+              <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700">
+                      <th className="px-3.5 py-2.5">Nama Siswa</th>
+                      <th className="px-3.5 py-2.5 w-44">Status Kehadiran</th>
+                      <th className="px-3.5 py-2.5">Catatan Tentor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {siswaRows.map((s, idx) => (
+                      <tr key={s.siswa_id} className="bg-white">
+                        <td className="px-3.5 py-2.5 font-semibold text-slate-900">
+                          {idx + 1}. {s.nama_siswa}
+                        </td>
+                        <td className="px-3.5 py-2.5">
+                          <select
+                            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-700"
+                            value={s.status}
+                            onChange={(e) => {
+                              const next = [...siswaRows];
+                              next[idx] = { ...next[idx], status: e.target.value };
+                              setSiswaRows(next);
+                            }}
+                          >
+                            <option value="hadir">Hadir (On Time)</option>
+                            <option value="izin">Izin</option>
+                            <option value="sakit">Sakit</option>
+                            <option value="alfa">Tidak Hadir</option>
+                          </select>
+                        </td>
+                        <td className="px-3.5 py-2.5">
+                          <input
+                            type="text"
+                            placeholder="Catatan perkembangan siswa..."
+                            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                            value={s.catatan_guru}
+                            onChange={(e) => {
+                              const next = [...siswaRows];
+                              next[idx] = { ...next[idx], catatan_guru: e.target.value };
+                              setSiswaRows(next);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedKelas(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingAbsen || siswaRows.length === 0}
+                className="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold disabled:opacity-60"
+              >
+                {savingAbsen ? 'Menyimpan...' : 'Simpan Absensi & Catatan'}
+              </button>
+            </div>
+          </form>
         )}
       </Modal>
     </Layout>
