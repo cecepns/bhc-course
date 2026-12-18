@@ -556,7 +556,7 @@ export function TrialClassPage() {
                 onChange={(e) => setForm((f) => ({ ...f, nama_ortu: e.target.value }))}
               />
             </FormField>
-            <FormField label="No. HP / WhatsApp Ortu" required>
+            <FormField label="No WhatsApp Siswa" required>
               <input
                 type="text"
                 placeholder="62812..."
@@ -564,6 +564,15 @@ export function TrialClassPage() {
                 value={form.no_hp_ortu}
                 onChange={(e) => setForm((f) => ({ ...f, no_hp_ortu: e.target.value }))}
                 required
+              />
+            </FormField>
+            <FormField label="No WhatsApp Orangtua (Opsional)">
+              <input
+                type="text"
+                placeholder="62812... (boleh kosong)"
+                className={inputClass}
+                value={form.no_hp_ortu_alt || ''}
+                onChange={(e) => setForm((f) => ({ ...f, no_hp_ortu_alt: e.target.value }))}
               />
             </FormField>
             <FormField label="Program Minat">
