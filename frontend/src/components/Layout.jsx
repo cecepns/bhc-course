@@ -47,7 +47,6 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       { to: '/guru/absensi', label: 'Absensi GPS', icon: MapPin, key: 'absensi' },
       { to: '/guru/jadwal', label: 'Jadwal & Kelas', icon: School, key: 'jadwal' },
       { to: '/guru/jadwal-pengganti', label: 'Jadwal Pengganti', icon: CalendarClock, key: 'jadwal_pengganti' },
-      { to: '/guru/absensi-siswa', label: 'Absensi Jam Siswa', icon: Clock, key: 'absensi_siswa' },
       { to: '/guru/monitor-harian', label: 'Monitor Harian', icon: ClipboardList, key: 'monitor_harian' },
       { to: '/guru/perkembangan', label: 'Monthly Report', icon: FileBarChart2, key: 'perkembangan' },
       { to: '/akademik/materi-soal', label: 'Materi & Bank Soal', icon: NotebookPen, key: 'materi_soal' },
