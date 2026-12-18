@@ -43,7 +43,7 @@ export function GuruJadwalPage() {
   };
 
   return (
-    <Layout title="Jadwal Mengajar Saya">
+    <Layout title="Jadwal Mengajar Saya ">
       <PageHeader
         title="Jadwal Kelas & Mengajar"
         subtitle="Klik kartu kelas untuk melihat daftar siswa, status kehadiran on-time, dan catatan perkembangan"
