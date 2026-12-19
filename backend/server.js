@@ -2515,6 +2515,28 @@ app.get(
   })
 );
 
+function getNowWib() {
+  const wibStr = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date());
+  const [datePart, timePart] = wibStr.split(' ');
+  const [hh, mm, ss] = timePart.split(':').map(Number);
+  return {
+    today: datePart,
+    sqlDateTime: `${datePart} ${timePart}`,
+    totalMinutes: hh * 60 + mm,
+    dateObj: new Date(`${datePart}T12:00:00`),
+    seconds: ss,
+  };
+}
+
 async function getTentorScheduleHoursToday(guruId, dateObj, settings) {
   const defaultMasuk = settings.jam_masuk_baku || '08:00';
   const defaultPulang = settings.jam_pulang_baku || '16:00';
@@ -2539,10 +2561,10 @@ app.get(
   authMiddleware,
   asyncHandler(async (req, res) => {
     const guruId = req.user.guru_id || Number(req.query.guru_id);
-    const now = new Date();
-    const today = now.toISOString().slice(0, 10);
+    const wib = getNowWib();
+    const today = wib.today;
     const settings = await getSettingsMap();
-    const schedHours = await getTentorScheduleHoursToday(guruId, now, settings);
+    const schedHours = await getTentorScheduleHoursToday(guruId, wib.dateObj, settings);
 
     let record = null;
     if (guruId) {
@@ -2599,8 +2621,8 @@ app.post(
       });
     }
 
-    const now = new Date();
-    const today = now.toISOString().slice(0, 10);
+    const wib = getNowWib();
+    const today = wib.today;
     const [existing] = await pool.query('SELECT id FROM absensi_guru WHERE guru_id = ? AND tanggal = ?', [
       guruId,
       today,
@@ -2609,20 +2631,19 @@ app.post(
       return res.status(400).json({ success: false, message: 'Anda sudah melakukan absensi datang hari ini' });
     }
 
-    const schedHours = await getTentorScheduleHoursToday(guruId, now, settings);
+    const schedHours = await getTentorScheduleHoursToday(guruId, wib.dateObj, settings);
     const [jamStr, menitStr] = schedHours.jam_masuk_baku.split(':');
     const toleransi = Number(settings.toleransi_terlambat_menit || 10);
-    const batasMs = new Date(now);
-    batasMs.setHours(Number(jamStr), Number(menitStr) + toleransi, 0, 0);
+    const batasMenit = Number(jamStr) * 60 + Number(menitStr) + toleransi;
 
     let menitTerlambat = 0;
     let statusKedisiplinan = 'tepat_waktu';
-    if (now > batasMs) {
-      menitTerlambat = Math.ceil((now - batasMs) / 60000);
+    if (wib.totalMinutes > batasMenit) {
+      menitTerlambat = wib.totalMinutes - batasMenit;
       statusKedisiplinan = 'terlambat';
     }
 
-    const jamDatangSql = now.toISOString().slice(0, 19).replace('T', ' ');
+    const jamDatangSql = wib.sqlDateTime;
     await pool.query(
       `INSERT INTO absensi_guru (guru_id, tanggal, jam_datang, lat_datang, lng_datang, jarak_datang_meter, status_kehadiran, status_kedisiplinan, menit_terlambat, catatan)
        VALUES (?, ?, ?, ?, ?, ?, 'hadir', ?, ?, ?)`,
@@ -2661,8 +2682,8 @@ app.post(
       });
     }
 
-    const now = new Date();
-    const today = now.toISOString().slice(0, 10);
+    const wib = getNowWib();
+    const today = wib.today;
     const [rows] = await pool.query('SELECT * FROM absensi_guru WHERE guru_id = ? AND tanggal = ?', [guruId, today]);
     if (rows.length === 0) {
       return res.status(400).json({ success: false, message: 'Anda belum melakukan absensi datang hari ini' });
@@ -2671,13 +2692,62 @@ app.post(
       return res.status(400).json({ success: false, message: 'Anda sudah melakukan absensi pulang hari ini' });
     }
 
-    const jamPulangSql = now.toISOString().slice(0, 19).replace('T', ' ');
+    const jamPulangSql = wib.sqlDateTime;
     await pool.query(
       'UPDATE absensi_guru SET jam_pulang = ?, lat_pulang = ?, lng_pulang = ?, jarak_pulang_meter = ? WHERE id = ?',
       [jamPulangSql, lat, lng, jarak, rows[0].id]
     );
 
     res.json({ success: true, message: `Absen pulang berhasil dicatat (${jarak}m dari lokasi)` });
+  })
+);
+
+app.put(
+  '/api/absensi-guru/:id',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const [existing] = await pool.query('SELECT * FROM absensi_guru WHERE id = ?', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ success: false, message: 'Data absensi tidak ditemukan' });
+    }
+    const row = existing[0];
+    const tanggalStr = String(row.tanggal).slice(0, 10);
+    const jamDatangTime = normalizeSqlTime(req.body.jam_datang);
+    const jamPulangTime = req.body.jam_pulang ? normalizeSqlTime(req.body.jam_pulang) : null;
+    const catatan = req.body.catatan !== undefined ? sanitizeStr(req.body.catatan, 200) : row.catatan;
+
+    const jamDatangSql = jamDatangTime ? `${tanggalStr} ${jamDatangTime}` : row.jam_datang;
+    const jamPulangSql = jamPulangTime ? `${tanggalStr} ${jamPulangTime}` : null;
+
+    let statusKedisiplinan = row.status_kedisiplinan;
+    let menitTerlambat = row.menit_terlambat || 0;
+    if (jamDatangTime) {
+      const settings = await getSettingsMap();
+      const schedHours = await getTentorScheduleHoursToday(row.guru_id, new Date(`${tanggalStr}T12:00:00`), settings);
+      const [jSched, mSched] = schedHours.jam_masuk_baku.split(':').map(Number);
+      const toleransi = Number(settings.toleransi_terlambat_menit || 10);
+      const batasMenit = jSched * 60 + mSched + toleransi;
+      const [jDatang, mDatang] = jamDatangTime.split(':').map(Number);
+      const datangMenit = jDatang * 60 + mDatang;
+      if (datangMenit > batasMenit) {
+        menitTerlambat = datangMenit - batasMenit;
+        statusKedisiplinan = 'terlambat';
+      } else {
+        menitTerlambat = 0;
+        statusKedisiplinan = 'tepat_waktu';
+      }
+    }
+
+    await pool.query(
+      `UPDATE absensi_guru
+       SET jam_datang = ?, jam_pulang = ?, status_kedisiplinan = ?, menit_terlambat = ?, catatan = ?
+       WHERE id = ?`,
+      [jamDatangSql, jamPulangSql, statusKedisiplinan, menitTerlambat, catatan || null, id]
+    );
+
+    res.json({ success: true, message: 'Jam absensi tentor diperbarui' });
   })
 );
 
@@ -4867,23 +4937,23 @@ app.get(
     const params = [];
 
     if (search) {
-      where.push('(nama LIKE ? OR username LIKE ? OR email LIKE ?)');
+      where.push('(u.nama LIKE ? OR u.username LIKE ? OR u.email LIKE ?)');
       const like = `%${search}%`;
       params.push(like, like, like);
     }
     if (req.query.role) {
-      where.push('role = ?');
+      where.push('u.role = ?');
       params.push(req.query.role);
     }
 
     const whereSql = where.join(' AND ');
-    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM users WHERE ${whereSql}`, params);
+    const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM users u WHERE ${whereSql}`, params);
     const [rows] = await pool.query(
       `SELECT u.id, u.nama, u.username, u.email, u.role, u.no_hp, u.foto, u.status, u.created_at,
               g.id AS guru_id, g.nama AS nama_guru
        FROM users u
        LEFT JOIN karyawan_guru g ON g.user_id = u.id
-       WHERE ${whereSql.replace(/\b(nama|username|email|role)\b/g, 'u.$1')}
+       WHERE ${whereSql}
        ORDER BY u.id DESC LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
