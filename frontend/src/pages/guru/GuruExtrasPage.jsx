@@ -175,7 +175,7 @@ export function GuruJadwalPage() {
         open={Boolean(selectedKelas)}
         onClose={() => setSelectedKelas(null)}
         title={`Absensi & Catatan Kelas — ${selectedKelas?.nama_kelas || ''}`}
-        size="lg"
+        size="full"
       >
         {loadingSiswa ? (
           <div className="h-32 rounded-xl bg-slate-100 animate-pulse" />
@@ -234,11 +234,11 @@ export function GuruJadwalPage() {
                             <option value="alfa">Tidak Hadir</option>
                           </select>
                         </td>
-                        <td className="px-3.5 py-2.5">
-                          <input
-                            type="text"
+                        <td className="px-3.5 py-2.5 min-w-[260px]">
+                          <textarea
+                            rows={2}
                             placeholder="Catatan perkembangan siswa..."
-                            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 resize-y leading-relaxed"
                             value={s.catatan_guru}
                             onChange={(e) => {
                               const next = [...siswaRows];
