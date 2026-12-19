@@ -543,6 +543,22 @@ app.post(
 );
 
 app.get(
+  '/api/public/branding',
+  asyncHandler(async (_req, res) => {
+    const settings = await getSettingsMap();
+    res.json({
+      success: true,
+      data: {
+        wa_owner: settings.wa_owner || '',
+        wa_admin: settings.wa_admin || '',
+        sosmed_tiktok: settings.sosmed_tiktok || '',
+        sosmed_instagram: settings.sosmed_instagram || '',
+      },
+    });
+  })
+);
+
+app.get(
   '/api/public/register-options',
   asyncHandler(async (_req, res) => {
     const [kategoris] = await pool.query(

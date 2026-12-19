@@ -265,6 +265,18 @@ export function PengaturanPage() {
               <FormField label="No. WhatsApp Lembaga">
                 <input type="text" className={inputClass} value={form.no_hp_lembaga || ''} onChange={(e) => setForm((f) => ({ ...f, no_hp_lembaga: e.target.value }))} />
               </FormField>
+              <FormField label="No. WhatsApp Owner (Login Footer)">
+                <input type="text" placeholder="0812..." className={inputClass} value={form.wa_owner || ''} onChange={(e) => setForm((f) => ({ ...f, wa_owner: e.target.value }))} />
+              </FormField>
+              <FormField label="No. WhatsApp Admin (Login Footer)">
+                <input type="text" placeholder="0812..." className={inputClass} value={form.wa_admin || ''} onChange={(e) => setForm((f) => ({ ...f, wa_admin: e.target.value }))} />
+              </FormField>
+              <FormField label="Link / Username TikTok">
+                <input type="text" placeholder="https://tiktok.com/@bhccourse atau @bhccourse" className={inputClass} value={form.sosmed_tiktok || ''} onChange={(e) => setForm((f) => ({ ...f, sosmed_tiktok: e.target.value }))} />
+              </FormField>
+              <FormField label="Link / Username Instagram">
+                <input type="text" placeholder="https://instagram.com/bhccourse atau @bhccourse" className={inputClass} value={form.sosmed_instagram || ''} onChange={(e) => setForm((f) => ({ ...f, sosmed_instagram: e.target.value }))} />
+              </FormField>
               <div className="sm:col-span-2 space-y-2">
                 <FormField label="Alamat Lengkap">
                   <input type="text" className={inputClass} value={form.alamat_lembaga || ''} onChange={(e) => setForm((f) => ({ ...f, alamat_lembaga: e.target.value }))} />
