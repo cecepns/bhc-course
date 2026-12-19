@@ -2515,13 +2515,34 @@ app.get(
   })
 );
 
+async function getTentorScheduleHoursToday(guruId, dateObj, settings) {
+  const defaultMasuk = settings.jam_masuk_baku || '08:00';
+  const defaultPulang = settings.jam_pulang_baku || '16:00';
+  if (!guruId) return { jam_masuk_baku: defaultMasuk, jam_pulang_baku: defaultPulang };
+  const hariNama = HARI_INDONESIA[dateObj.getDay()];
+  if (!hariNama) return { jam_masuk_baku: defaultMasuk, jam_pulang_baku: defaultPulang };
+
+  const [[sched]] = await pool.query(
+    `SELECT MIN(jam_mulai) AS jam_awal, MAX(jam_selesai) AS jam_akhir
+     FROM kelas
+     WHERE guru_id = ? AND status = 'aktif' AND LOWER(hari) LIKE ?`,
+    [guruId, `%${hariNama.toLowerCase()}%`]
+  );
+  return {
+    jam_masuk_baku: sched?.jam_awal ? String(sched.jam_awal).slice(0, 5) : defaultMasuk,
+    jam_pulang_baku: sched?.jam_akhir ? String(sched.jam_akhir).slice(0, 5) : defaultPulang,
+  };
+}
+
 app.get(
   '/api/absensi-guru/hari-ini',
   authMiddleware,
   asyncHandler(async (req, res) => {
     const guruId = req.user.guru_id || Number(req.query.guru_id);
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
     const settings = await getSettingsMap();
+    const schedHours = await getTentorScheduleHoursToday(guruId, now, settings);
 
     let record = null;
     if (guruId) {
@@ -2541,8 +2562,8 @@ app.get(
           lokasi_lat: Number(settings.lokasi_lat || -8.2846875),
           lokasi_lng: Number(settings.lokasi_lng || 113.3853125),
           radius_meter: Number(settings.radius_meter || 150),
-          jam_masuk_baku: settings.jam_masuk_baku || '08:00',
-          jam_pulang_baku: settings.jam_pulang_baku || '16:00',
+          jam_masuk_baku: schedHours.jam_masuk_baku,
+          jam_pulang_baku: schedHours.jam_pulang_baku,
           toleransi_terlambat_menit: Number(settings.toleransi_terlambat_menit || 10),
         },
       },
@@ -2588,7 +2609,8 @@ app.post(
       return res.status(400).json({ success: false, message: 'Anda sudah melakukan absensi datang hari ini' });
     }
 
-    const [jamStr, menitStr] = (settings.jam_masuk_baku || '08:00').split(':');
+    const schedHours = await getTentorScheduleHoursToday(guruId, now, settings);
+    const [jamStr, menitStr] = schedHours.jam_masuk_baku.split(':');
     const toleransi = Number(settings.toleransi_terlambat_menit || 10);
     const batasMs = new Date(now);
     batasMs.setHours(Number(jamStr), Number(menitStr) + toleransi, 0, 0);

@@ -14,22 +14,12 @@ import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet, requestPost } from '@/utils/request';
 import { NAMA_BULAN, formatJam, formatRupiah, formatTanggal } from '@/utils/format';
 
-const HARI_ORDER = {
-  senin: 1,
-  selasa: 2,
-  rabu: 3,
-  kamis: 4,
-  jumat: 5,
-  sabtu: 6,
-  minggu: 7,
-};
+const HARI_LIST = ['SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU', 'MINGGU'];
 
-function getHariRank(hariStr) {
+function getHariKeys(hariStr) {
   const lower = String(hariStr || '').toLowerCase();
-  for (const [key, rank] of Object.entries(HARI_ORDER)) {
-    if (lower.includes(key)) return rank;
-  }
-  return 99;
+  const matched = HARI_LIST.filter((h) => lower.includes(h.toLowerCase()));
+  return matched.length > 0 ? matched : ['LAINNYA'];
 }
 
 export function GuruJadwalPage() {
@@ -47,8 +37,6 @@ export function GuruJadwalPage() {
     requestGet(API_ENDPOINTS.KELAS.LIST, { limit: 100, guru_id: user?.guru_id || '' })
       .then((res) => {
         const sorted = [...(res.data || [])].sort((a, b) => {
-          const dayDiff = getHariRank(a.hari) - getHariRank(b.hari);
-          if (dayDiff !== 0) return dayDiff;
           const timeDiff = String(a.jam_mulai || '').localeCompare(String(b.jam_mulai || ''));
           if (timeDiff !== 0) return timeDiff;
           return Number(a.id) - Number(b.id);
@@ -58,6 +46,13 @@ export function GuruJadwalPage() {
       .catch((err) => toast.error(getErrorMessage(err)))
       .finally(() => setLoading(false));
   }, [user?.guru_id]);
+
+  const groupedByDay = [...HARI_LIST, 'LAINNYA']
+    .map((day) => ({
+      day,
+      items: kelasList.filter((k) => getHariKeys(k.hari).includes(day)),
+    }))
+    .filter((g) => g.items.length > 0);
 
   const openKelasDetail = async (k) => {
     setSelectedKelas(k);
@@ -128,38 +123,50 @@ export function GuruJadwalPage() {
       {loading ? (
         <div className="h-40 rounded-2xl bg-slate-200/70 animate-pulse" />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {kelasList.map((k) => (
-            <button
-              key={k.id}
-              type="button"
-              onClick={() => openKelasDetail(k)}
-              className="text-left bg-white rounded-2xl border border-slate-200/80 hover:border-orange-300 hover:shadow-md p-5 shadow-xs space-y-3 transition-all"
-            >
-              <div className="flex items-center justify-between">
-                <StatusBadge status={k.kategori} />
-                <span className="text-xs font-bold text-slate-500 tabular-nums">
-                  {k.terisi} / {k.kapasitas_maksimal} Siswa
-                </span>
+        <div className="space-y-6">
+          {groupedByDay.map((group) => (
+            <div key={group.day} className="space-y-3">
+              <div className="flex items-center gap-2 border-b border-slate-200 pb-1.5">
+                <h2 className="text-sm font-extrabold tracking-wider text-[#EA580C] uppercase">
+                  {group.day}
+                </h2>
+                <span className="text-xs font-semibold text-slate-400">({group.items.length} kelas)</span>
               </div>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <School className="w-4 h-4 text-[#EA580C]" />
-                    {k.nama_kelas}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">{k.nama_program}</p>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {group.items.map((k) => (
+                  <button
+                    key={`${group.day}-${k.id}`}
+                    type="button"
+                    onClick={() => openKelasDetail(k)}
+                    className="text-left bg-white rounded-2xl border border-slate-200/80 hover:border-orange-300 hover:shadow-md p-5 shadow-xs space-y-3 transition-all"
+                  >
+                    <div className="flex items-center justify-between">
+                      <StatusBadge status={k.kategori} />
+                      <span className="text-xs font-bold text-slate-500 tabular-nums">
+                        {k.terisi} / {k.kapasitas_maksimal} Siswa
+                      </span>
+                    </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                          <School className="w-4 h-4 text-[#EA580C]" />
+                          {k.nama_kelas}
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">{k.nama_program}</p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                    </div>
+                    <div className="text-xs text-slate-600 pt-2 border-t border-slate-100 space-y-1">
+                      <p className="flex items-center gap-1.5 font-medium">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        {k.hari} • {formatJam(k.jam_mulai)} - {formatJam(k.jam_selesai)}
+                      </p>
+                      <p>Ruangan: {k.ruangan}</p>
+                    </div>
+                  </button>
+                ))}
               </div>
-              <div className="text-xs text-slate-600 pt-2 border-t border-slate-100 space-y-1">
-                <p className="flex items-center gap-1.5 font-medium">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  {k.hari} • {formatJam(k.jam_mulai)} - {formatJam(k.jam_selesai)}
-                </p>
-                <p>Ruangan: {k.ruangan}</p>
-              </div>
-            </button>
+            </div>
           ))}
         </div>
       )}
@@ -221,7 +228,7 @@ export function GuruJadwalPage() {
                               setSiswaRows(next);
                             }}
                           >
-                            <option value="hadir">Hadir (On Time)</option>
+                            <option value="hadir">Hadir</option>
                             <option value="izin">Izin</option>
                             <option value="sakit">Sakit</option>
                             <option value="alfa">Tidak Hadir</option>
