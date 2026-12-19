@@ -1,11 +1,35 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Lock, User, LogIn, Eye, EyeOff, UserPlus, MapPin, X, MessageCircle } from 'lucide-react';
+import { Lock, User, LogIn, Eye, EyeOff, UserPlus, MapPin, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestGet } from '@/utils/request';
 import { buildWhatsAppUrl } from '@/utils/format';
+
+function WhatsAppIcon({ className = 'w-3.5 h-3.5' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.77 14.08c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.14.11-1.84-.11-.42-.13-.97-.32-1.67-.62-2.94-1.27-4.86-4.23-5.01-4.43-.15-.2-1.2-1.6-1.2-3.05 0-1.45.76-2.16 1.03-2.46.27-.3.59-.37.79-.37.2 0 .39 0 .56.01.18.01.42-.07.66.5.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.18-.31.39-.44.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.02 1.12.99 2.06 1.3 2.36 1.45.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.72.81 2.01.96.3.15.49.22.56.34.07.12.07.7-.17 1.38z" />
+    </svg>
+  );
+}
+
+function TikTokIcon({ className = 'w-3.5 h-3.5' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.29 0 .58.04.86.12V9.4a6.33 6.33 0 0 0-.86-.06A6.34 6.34 0 0 0 3 15.68 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V8.81a8.2 8.2 0 0 0 4.77 1.52V6.89c-.3 0-.59-.07-.86-.2z" />
+    </svg>
+  );
+}
+
+function InstagramIcon({ className = 'w-3.5 h-3.5' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2zm0 1.75A4 4 0 0 0 3.75 7.75v8.5a4 4 0 0 0 4 4h8.5a4 4 0 0 0 4-4v-8.5a4 4 0 0 0-4-4h-8.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 1.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5zm5.25-2.5a1.15 1.15 0 1 1 0 2.3 1.15 1.15 0 0 1 0-2.3z" />
+    </svg>
+  );
+}
 
 function buildSocialUrl(raw, platform) {
   const val = String(raw || '').trim();
@@ -187,7 +211,7 @@ export function LoginPage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-semibold border border-emerald-200"
                 >
-                  <MessageCircle className="w-3 h-3" />
+                  <WhatsAppIcon className="w-3.5 h-3.5" />
                   WA Owner
                 </a>
               )}
@@ -198,7 +222,7 @@ export function LoginPage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-semibold border border-emerald-200"
                 >
-                  <MessageCircle className="w-3 h-3" />
+                  <WhatsAppIcon className="w-3.5 h-3.5" />
                   WA Admin
                 </a>
               )}
@@ -209,6 +233,7 @@ export function LoginPage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 hover:bg-slate-200 text-[11px] font-semibold border border-slate-200"
                 >
+                  <TikTokIcon className="w-3.5 h-3.5" />
                   TikTok
                 </a>
               )}
@@ -219,6 +244,7 @@ export function LoginPage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100 text-[11px] font-semibold border border-pink-200"
                 >
+                  <InstagramIcon className="w-3.5 h-3.5" />
                   Instagram
                 </a>
               )}
