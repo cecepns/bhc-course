@@ -4879,8 +4879,12 @@ app.get(
     const whereSql = where.join(' AND ');
     const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM users WHERE ${whereSql}`, params);
     const [rows] = await pool.query(
-      `SELECT id, nama, username, email, role, no_hp, foto, status, created_at
-       FROM users WHERE ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`,
+      `SELECT u.id, u.nama, u.username, u.email, u.role, u.no_hp, u.foto, u.status, u.created_at,
+              g.id AS guru_id, g.nama AS nama_guru
+       FROM users u
+       LEFT JOIN karyawan_guru g ON g.user_id = u.id
+       WHERE ${whereSql.replace(/\b(nama|username|email|role)\b/g, 'u.$1')}
+       ORDER BY u.id DESC LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
     sendPaginated(res, rows, countRow.total, page, limit);
@@ -4911,6 +4915,9 @@ app.post(
       'INSERT INTO users (nama, username, email, password_hash, role, no_hp, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [nama, username, email || null, hash, role, no_hp || null, 'aktif']
     );
+    if (role === 'guru' && req.body.guru_id) {
+      await pool.query('UPDATE karyawan_guru SET user_id = ? WHERE id = ?', [result.insertId, Number(req.body.guru_id)]);
+    }
     res.status(201).json({ success: true, message: 'User berhasil dibuat', data: { id: result.insertId } });
   })
 );
@@ -4937,6 +4944,12 @@ app.put(
     params.push(id);
 
     await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
+    if (role === 'guru' && req.body.guru_id !== undefined) {
+      await pool.query('UPDATE karyawan_guru SET user_id = NULL WHERE user_id = ?', [id]);
+      if (req.body.guru_id) {
+        await pool.query('UPDATE karyawan_guru SET user_id = ? WHERE id = ?', [id, Number(req.body.guru_id)]);
+      }
+    }
     await pool.query('UPDATE karyawan_guru SET status = ? WHERE user_id = ?', [status, id]);
     res.json({ success: true, message: 'Data user diperbarui' });
   })
