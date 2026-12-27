@@ -43,7 +43,20 @@ export function JadwalKelasKosongPage() {
         kategori: kategoriFilter,
         tersedia_saja: tersediaOnly ? 'true' : '',
       });
-      setKelasList(res.data || []);
+      const HARI_RANK = { senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, sabtu: 6, minggu: 7 };
+      const getRank = (h) => {
+        const lower = String(h || '').toLowerCase();
+        for (const [k, v] of Object.entries(HARI_RANK)) {
+          if (lower.includes(k)) return v;
+        }
+        return 99;
+      };
+      const sorted = [...(res.data || [])].sort((a, b) => {
+        const d = getRank(a.hari) - getRank(b.hari);
+        if (d !== 0) return d;
+        return String(a.nama_guru || 'zzz').localeCompare(String(b.nama_guru || 'zzz'), 'id');
+      });
+      setKelasList(sorted);
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {

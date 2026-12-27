@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
-import { useKategoriProgram } from '@/hooks/useKategoriProgram';
+import { PROGRAM_BRANCH_OPTIONS } from '@/utils/options';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
@@ -288,95 +288,31 @@ export function KelasPage() {
               />
             </FormField>
             <FormField label="Program" required>
-              <AsyncApiSelect
-                endpoint={API_ENDPOINTS.PROGRAM.LIST}
-                params={{ status: 'aktif' }}
-                value={form.program_id}
-                selectedLabel={editing?.nama_program}
-                isClearable={false}
-                placeholder="Cari program..."
-                mapOption={(p) => ({ value: p.id, label: p.nama_program, data: p })}
-                onChange={(val, prog) =>
+              <select
+                className={inputClass}
+                value={form.program_nama || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const isPrivat = val.toLowerCase().startsWith('privat');
                   setForm((f) => ({
                     ...f,
-                    program_id: val,
-                    kategori: prog?.kategori || f.kategori,
-                    kapasitas_maksimal: prog?.kapasitas_default || getKapasitasDefault(prog?.kategori || f.kategori),
-                  }))
-                }
-              />
-            </FormField>
-            <FormField label="Kategori Kelas" required>
-              <AppSelect
-                value={form.kategori}
-                onChange={(val) =>
-                  setForm((f) => ({
-                    ...f,
-                    kategori: val,
-                    kapasitas_maksimal: getKapasitasDefault(val),
-                  }))
-                }
-                options={kategoriOptions}
-              />
-            </FormField>
-            <FormField label="Kapasitas Maksimal" required>
-              <input
-                type="number"
-                min={1}
-                className={inputClass}
-                value={form.kapasitas_maksimal}
-                onChange={(e) => setForm((f) => ({ ...f, kapasitas_maksimal: e.target.value }))}
+                    program_nama: val,
+                    kategori: isPrivat ? 'privat' : 'regular',
+                    kapasitas_maksimal: isPrivat ? 2 : 15,
+                  }));
+                }}
                 required
-              />
+              >
+                <option value="">Pilih Program...</option>
+                {PROGRAM_BRANCH_OPTIONS.map((grp) => (
+                  <optgroup key={grp.label} label={grp.label}>
+                    {grp.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
             </FormField>
-            <FormField label="Tentor Wali">
-              <AsyncApiSelect
-                endpoint={API_ENDPOINTS.GURU.LIST}
-                params={{ status: 'aktif' }}
-                value={form.guru_id}
-                selectedLabel={editing?.nama_guru}
-                placeholder="Cari nama tentor..."
-                mapOption={(g) => ({ value: g.id, label: g.nama, data: g })}
-                onChange={(val) => setForm((f) => ({ ...f, guru_id: val }))}
-              />
-            </FormField>
-            <FormField label="Ruangan">
-              <input
-                type="text"
-                className={inputClass}
-                value={form.ruangan}
-                onChange={(e) => setForm((f) => ({ ...f, ruangan: e.target.value }))}
-              />
-            </FormField>
-            <FormField label="Hari" required>
-              <input
-                type="text"
-                className={inputClass}
-                value={form.hari}
-                onChange={(e) => setForm((f) => ({ ...f, hari: e.target.value }))}
-                required
-              />
-            </FormField>
-            <div className="grid grid-cols-2 gap-2">
-              <FormField label="Jam Mulai" required>
-                <input
-                  type="time"
-                  className={inputClass}
-                  value={form.jam_mulai}
-                  onChange={(e) => setForm((f) => ({ ...f, jam_mulai: e.target.value }))}
-                  required
-                />
-              </FormField>
-              <FormField label="Jam Selesai" required>
-                <input
-                  type="time"
-                  className={inputClass}
-                  value={form.jam_selesai}
-                  onChange={(e) => setForm((f) => ({ ...f, jam_selesai: e.target.value }))}
-                  required
-                />
-              </FormField>
-            </div>
             <FormField label="Biaya Les (Rp)">
               <input
                 type="number"

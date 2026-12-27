@@ -1059,6 +1059,22 @@ app.get(
   })
 );
 
+async function resolveProgramId(programIdRaw, programNamaRaw) {
+  if (programIdRaw && Number(programIdRaw) > 0) return Number(programIdRaw);
+  const nama = sanitizeStr(programNamaRaw, 100);
+  if (!nama) return null;
+  const [found] = await pool.query('SELECT id FROM program WHERE LOWER(nama_program) = LOWER(?) LIMIT 1', [nama]);
+  if (found.length > 0) return found[0].id;
+  const isPrivat = nama.toLowerCase().startsWith('privat');
+  const kode = `PRG-${Date.now().toString().slice(-6)}`;
+  const [ins] = await pool.query(
+    `INSERT INTO program (kode_program, nama_program, kategori, jenjang, kapasitas_default, biaya_spp, biaya_pendaftaran, status)
+     VALUES (?, ?, ?, ?, ?, 0, 0, 'aktif')`,
+    [kode, nama, isPrivat ? 'privat' : 'regular', nama, isPrivat ? 2 : 15]
+  );
+  return ins.insertId;
+}
+
 app.post(
   '/api/siswa',
   authMiddleware,
@@ -1068,7 +1084,7 @@ app.post(
     const nama_panggilan = sanitizeStr(req.body.nama_panggilan, 60);
     const tanggal_lahir = req.body.tanggal_lahir || null;
     const jenis_kelamin = req.body.jenis_kelamin === 'P' ? 'P' : 'L';
-    const program_id = Number(req.body.program_id);
+    const program_id = await resolveProgramId(req.body.program_id, req.body.program_nama);
     const kelasIdsInput = Array.isArray(req.body.kelas_ids)
       ? req.body.kelas_ids.map(Number).filter(Boolean)
       : req.body.kelas_id
@@ -1180,7 +1196,7 @@ app.put(
     const nama_panggilan = sanitizeStr(req.body.nama_panggilan, 60);
     const tanggal_lahir = req.body.tanggal_lahir || null;
     const jenis_kelamin = req.body.jenis_kelamin === 'P' ? 'P' : 'L';
-    const program_id = Number(req.body.program_id) || existing[0].program_id;
+    const program_id = (await resolveProgramId(req.body.program_id, req.body.program_nama)) || existing[0].program_id;
     const kelasIdsInput = Array.isArray(req.body.kelas_ids)
       ? req.body.kelas_ids.map(Number).filter(Boolean)
       : req.body.kelas_id
@@ -2130,7 +2146,7 @@ app.post(
   requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
     const nama_kelas = sanitizeStr(req.body.nama_kelas, 100);
-    const program_id = Number(req.body.program_id) || 1;
+    const program_id = (await resolveProgramId(req.body.program_id, req.body.program_nama)) || 1;
     const jadwalList = Array.isArray(req.body.jadwal_list) ? req.body.jadwal_list : [];
     const firstJadwal = jadwalList[0] || {};
     const guru_id = req.body.guru_id ? Number(req.body.guru_id) : firstJadwal.guru_id ? Number(firstJadwal.guru_id) : null;
@@ -2178,7 +2194,7 @@ app.put(
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     const nama_kelas = sanitizeStr(req.body.nama_kelas, 100);
-    const program_id = Number(req.body.program_id) || 1;
+    const program_id = (await resolveProgramId(req.body.program_id, req.body.program_nama)) || 1;
     const jadwalList = Array.isArray(req.body.jadwal_list) ? req.body.jadwal_list : [];
     const firstJadwal = jadwalList[0] || {};
     const guru_id = req.body.guru_id ? Number(req.body.guru_id) : firstJadwal.guru_id ? Number(firstJadwal.guru_id) : null;

@@ -11,6 +11,7 @@ import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
 import { AppDatePicker } from '@/components/AppDatePicker';
 import { useDebounce } from '@/hooks/useDebounce';
+import { PROGRAM_BRANCH_OPTIONS } from '@/utils/options';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
 import { formatRupiah, formatTanggal, toTitleCaseName } from '@/utils/format';
@@ -126,6 +127,7 @@ export function SiswaPage() {
       tanggal_lahir: row.tanggal_lahir || '',
       jenis_kelamin: row.jenis_kelamin || 'L',
       program_id: row.program_id || '',
+      program_nama: row.nama_program || '',
       kelas_id: row.kelas_id || '',
       kelas_ids: existingKelasIds,
       ortu_user_id: row.ortu_user_id || '',
@@ -145,7 +147,7 @@ export function SiswaPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.nama_siswa || !form.program_id || !form.no_hp_siswa) {
+    if (!form.nama_siswa || (!form.program_id && !form.program_nama) || !form.no_hp_siswa) {
       toast.error('Nama siswa, program, dan No WhatsApp Siswa wajib diisi');
       return;
     }
@@ -396,26 +398,29 @@ export function SiswaPage() {
               />
             </FormField>
             <FormField label="Program Belajar" required>
-              <AsyncApiSelect
-                endpoint={API_ENDPOINTS.PROGRAM.LIST}
-                params={{ status: 'aktif' }}
-                value={form.program_id}
-                selectedLabel={editing?.nama_program}
-                isClearable={false}
-                placeholder="Cari program..."
-                mapOption={(p) => ({
-                  value: p.id,
-                  label: `${p.nama_program} (${formatRupiah(p.biaya_spp)})`,
-                  data: p,
-                })}
-                onChange={(val, prog) =>
+              <select
+                className={inputClass}
+                value={form.program_nama || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const isPrivat = val.toLowerCase().startsWith('privat');
                   setForm((f) => ({
                     ...f,
-                    program_id: val,
-                    spp_nominal: prog ? prog.biaya_spp : f.spp_nominal,
-                  }))
-                }
-              />
+                    program_nama: val,
+                    skema_bayar: isPrivat ? 'per_pertemuan' : 'bulanan',
+                  }));
+                }}
+                required
+              >
+                <option value="">Pilih Program...</option>
+                {PROGRAM_BRANCH_OPTIONS.map((grp) => (
+                  <optgroup key={grp.label} label={grp.label}>
+                    {grp.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
             </FormField>
             <FormField label="Kelas yang Diikuti (Bisa Lebih dari 1)">
               <AppSelect
@@ -504,9 +509,10 @@ export function SiswaPage() {
                 onChange={(e) => setForm((f) => ({ ...f, tanggal_jatuh_tempo: e.target.value }))}
               />
             </FormField>
-            <FormField label="Nominal SPP Bulanan (Rp)" required>
+            <FormField label="Total Biaya Les (Rp)" required>
               <input
                 type="number"
+                placeholder="Masukkan nominal biaya les..."
                 className={inputClass}
                 value={form.spp_nominal}
                 onChange={(e) => setForm((f) => ({ ...f, spp_nominal: e.target.value }))}

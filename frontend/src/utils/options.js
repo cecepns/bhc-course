@@ -30,3 +30,27 @@ export const JENJANG_FILTER_OPTIONS = [
   { value: '', label: 'Semua Jenjang & Mapel' },
   ...JENJANG_OPTIONS,
 ];
+
+export const PROGRAM_BRANCH_OPTIONS = [
+  {
+    label: 'Privat',
+    options: [
+      { value: 'Privat PAUD', label: 'Privat - PAUD', kategori: 'privat', jenjang: 'PAUD' },
+      { value: 'Privat SD', label: 'Privat - SD', kategori: 'privat', jenjang: 'SD' },
+      { value: 'Privat SMP', label: 'Privat - SMP', kategori: 'privat', jenjang: 'SMP' },
+      { value: 'Privat SMA', label: 'Privat - SMA', kategori: 'privat', jenjang: 'SMA' },
+      { value: 'Privat TKA', label: 'Privat - TKA', kategori: 'privat', jenjang: 'TKA' },
+      { value: 'Privat SNBT', label: 'Privat - SNBT', kategori: 'privat', jenjang: 'SNBT' },
+    ],
+  },
+  {
+    label: 'Regular',
+    options: [
+      { value: 'Regular SD', label: 'Regular - SD', kategori: 'regular', jenjang: 'SD' },
+      { value: 'Regular SMP', label: 'Regular - SMP', kategori: 'regular', jenjang: 'SMP' },
+      { value: 'Regular SMA', label: 'Regular - SMA', kategori: 'regular', jenjang: 'SMA' },
+      { value: 'Regular TKA', label: 'Regular - TKA', kategori: 'regular', jenjang: 'TKA' },
+      { value: 'Regular SNBT', label: 'Regular - SNBT', kategori: 'regular', jenjang: 'SNBT' },
+    ],
+  },
+];
