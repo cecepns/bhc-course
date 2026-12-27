@@ -638,8 +638,17 @@ export function RegisterPage() {
                       </p>
                     </div>
                     <div className="text-left sm:text-right shrink-0">
-                      <p className="text-[10px] font-semibold uppercase text-slate-400">Estimasi SPP</p>
-                      <p className="text-sm font-extrabold text-[#EA580C] tabular-nums">{formatRupiah(totalSpp)}/bln</p>
+                      <p className="text-[10px] font-semibold uppercase text-slate-400">
+                        {selectedPrograms.every((p) => String(p.kategori || '').toLowerCase() === 'privat')
+                          ? 'Biaya per Pertemuan'
+                          : 'Estimasi SPP'}
+                      </p>
+                      <p className="text-sm font-extrabold text-[#EA580C] tabular-nums">
+                        {formatRupiah(totalSpp)}
+                        {selectedPrograms.every((p) => String(p.kategori || '').toLowerCase() === 'privat')
+                          ? '/pertemuan'
+                          : '/bln'}
+                      </p>
                     </div>
                   </div>
                 )}

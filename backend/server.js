@@ -318,7 +318,33 @@ function ensureSchemaUpToDate() {
       await ensureColumnsExist('kelas', [
         { name: 'tarif_honor', definition: '`tarif_honor` DECIMAL(12,2) NULL AFTER `ruangan`' },
         { name: 'tarif_honor_batal', definition: '`tarif_honor_batal` DECIMAL(12,2) NULL AFTER `tarif_honor`' },
+        { name: 'biaya_les', definition: '`biaya_les` DECIMAL(12,2) NULL DEFAULT 0 AFTER `tarif_honor_batal`' },
       ]);
+
+      await ensureColumnsExist('users', [
+        { name: 'admin_level', definition: "`admin_level` ENUM('admin_1', 'admin_2') NOT NULL DEFAULT 'admin_1' AFTER `role`" },
+      ]);
+
+      await ensureColumnsExist('absensi_guru', [
+        { name: 'user_id', definition: '`user_id` INT NULL AFTER `guru_id`' },
+      ]);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS \`kelas_jadwal\` (
+          \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+          \`kelas_id\` INT NOT NULL,
+          \`hari\` VARCHAR(30) NOT NULL,
+          \`jam_mulai\` TIME NOT NULL,
+          \`jam_selesai\` TIME NOT NULL,
+          \`mapel\` VARCHAR(80) NULL,
+          \`ruangan\` VARCHAR(50) NULL DEFAULT 'Ruang 1',
+          \`guru_id\` INT NULL,
+          \`honor_khusus\` DECIMAL(12,2) NULL,
+          \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (\`kelas_id\`) REFERENCES \`kelas\`(\`id\`) ON DELETE CASCADE,
+          FOREIGN KEY (\`guru_id\`) REFERENCES \`karyawan_guru\`(\`id\`) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
 
       await ensureColumnsExist('monitor_harian', [
         { name: 'status_sesi', definition: "`status_sesi` ENUM('terlaksana', 'siswa_tidak_hadir') NOT NULL DEFAULT 'terlaksana' AFTER `catatan_kelas`" },
@@ -546,6 +572,9 @@ app.get(
   '/api/public/branding',
   asyncHandler(async (_req, res) => {
     const settings = await getSettingsMap();
+    const [[adminRow]] = await pool.query(
+      "SELECT nama FROM users WHERE role = 'admin' AND status = 'aktif' ORDER BY FIELD(admin_level, 'admin_1', 'admin_2'), id ASC LIMIT 1"
+    );
     res.json({
       success: true,
       data: {
@@ -553,6 +582,7 @@ app.get(
         wa_admin: settings.wa_admin || '',
         sosmed_tiktok: settings.sosmed_tiktok || '',
         sosmed_instagram: settings.sosmed_instagram || '',
+        admin_keuangan_nama: adminRow?.nama || 'Admin Keuangan',
       },
     });
   })
@@ -760,7 +790,7 @@ app.get(
   authMiddleware,
   asyncHandler(async (req, res) => {
     const [rows] = await pool.query(
-      'SELECT id, nama, username, email, role, no_hp, foto, status, created_at FROM users WHERE id = ?',
+      'SELECT id, nama, username, email, role, admin_level, no_hp, foto, status, created_at FROM users WHERE id = ?',
       [req.user.id]
     );
     if (rows.length === 0) {
@@ -2011,8 +2041,9 @@ app.get(
       params.push(req.query.kategori);
     }
     if (req.query.guru_id) {
-      where.push('k.guru_id = ?');
-      params.push(Number(req.query.guru_id));
+      const gId = Number(req.query.guru_id);
+      where.push('(k.guru_id = ? OR EXISTS (SELECT 1 FROM kelas_jadwal kj WHERE kj.kelas_id = k.id AND kj.guru_id = ?))');
+      params.push(gId, gId);
     }
     if (req.query.status) {
       where.push('k.status = ?');
@@ -2046,9 +2077,52 @@ app.get(
       [...params, limit, offset]
     );
 
+    if (rows.length > 0) {
+      const kIds = rows.map((r) => r.id);
+      const [jadwalRows] = await pool.query(
+        `SELECT kj.*, g.nama AS nama_guru
+         FROM kelas_jadwal kj
+         LEFT JOIN karyawan_guru g ON g.id = kj.guru_id
+         WHERE kj.kelas_id IN (?)
+         ORDER BY FIELD(kj.hari, 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'), kj.jam_mulai ASC, kj.id ASC`,
+        [kIds]
+      );
+      const mapJadwal = {};
+      for (const j of jadwalRows) {
+        if (!mapJadwal[j.kelas_id]) mapJadwal[j.kelas_id] = [];
+        mapJadwal[j.kelas_id].push(j);
+      }
+      rows.forEach((r) => {
+        r.jadwal_list = mapJadwal[r.id] || [];
+      });
+    }
+
     sendPaginated(res, rows, countRow.total, page, limit);
   })
 );
+
+async function syncKelasJadwal(kelasId, jadwalList) {
+  if (!Array.isArray(jadwalList)) return;
+  await pool.query('DELETE FROM kelas_jadwal WHERE kelas_id = ?', [kelasId]);
+  for (const j of jadwalList) {
+    const hari = sanitizeStr(j?.hari, 30);
+    const jam_mulai = normalizeSqlTime(j?.jam_mulai);
+    const jam_selesai = normalizeSqlTime(j?.jam_selesai);
+    if (!hari || !jam_mulai || !jam_selesai) continue;
+    const mapel = sanitizeStr(j?.mapel, 80) || null;
+    const ruangan = sanitizeStr(j?.ruangan, 50) || 'Ruang 1';
+    const guru_id = j?.guru_id ? Number(j.guru_id) : null;
+    const honor_khusus =
+      j?.honor_khusus !== '' && j?.honor_khusus != null && Number(j.honor_khusus) > 0
+        ? Number(j.honor_khusus)
+        : null;
+    await pool.query(
+      `INSERT INTO kelas_jadwal (kelas_id, hari, jam_mulai, jam_selesai, mapel, ruangan, guru_id, honor_khusus)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [kelasId, hari, jam_mulai, jam_selesai, mapel, ruangan, guru_id, honor_khusus]
+    );
+  }
+}
 
 app.post(
   '/api/kelas',
@@ -2056,16 +2130,21 @@ app.post(
   requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
     const nama_kelas = sanitizeStr(req.body.nama_kelas, 100);
-    const program_id = Number(req.body.program_id);
-    const guru_id = req.body.guru_id ? Number(req.body.guru_id) : null;
+    const program_id = Number(req.body.program_id) || 1;
+    const jadwalList = Array.isArray(req.body.jadwal_list) ? req.body.jadwal_list : [];
+    const firstJadwal = jadwalList[0] || {};
+    const guru_id = req.body.guru_id ? Number(req.body.guru_id) : firstJadwal.guru_id ? Number(firstJadwal.guru_id) : null;
     const { kategori, kapasitas: kapasitas_maksimal } = await resolveKategoriKapasitas(
       req.body.kategori,
-      req.body.kapasitas_maksimal
+      req.body.kapasitas_maksimal || 15
     );
-    const hari = sanitizeStr(req.body.hari, 80);
-    const jam_mulai = req.body.jam_mulai;
-    const jam_selesai = req.body.jam_selesai;
-    const ruangan = sanitizeStr(req.body.ruangan, 50) || 'Ruang A';
+    const hari =
+      sanitizeStr(req.body.hari, 80) ||
+      [...new Set(jadwalList.map((j) => sanitizeStr(j?.hari, 30)).filter(Boolean))].join(', ') ||
+      'Senin';
+    const jam_mulai = req.body.jam_mulai || firstJadwal.jam_mulai || '09:00';
+    const jam_selesai = req.body.jam_selesai || firstJadwal.jam_selesai || '10:30';
+    const ruangan = sanitizeStr(req.body.ruangan, 50) || sanitizeStr(firstJadwal.ruangan, 50) || 'Ruang 1';
     const tarif_honor =
       req.body.tarif_honor !== '' && req.body.tarif_honor != null && Number(req.body.tarif_honor) > 0
         ? Number(req.body.tarif_honor)
@@ -2074,16 +2153,20 @@ app.post(
       req.body.tarif_honor_batal !== '' && req.body.tarif_honor_batal != null
         ? Math.max(0, Number(req.body.tarif_honor_batal) || 0)
         : null;
+    const biaya_les = Math.max(0, Number(req.body.biaya_les) || 0);
 
-    if (!nama_kelas || !program_id || !hari || !jam_mulai || !jam_selesai) {
-      return res.status(400).json({ success: false, message: 'Nama kelas, program, hari, dan jam wajib diisi' });
+    if (!nama_kelas) {
+      return res.status(400).json({ success: false, message: 'Nama kelas wajib diisi' });
     }
 
     const [result] = await pool.query(
-      `INSERT INTO kelas (nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
-      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal]
+      `INSERT INTO kelas (nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal, biaya_les, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')`,
+      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal, biaya_les]
     );
+    if (jadwalList.length > 0) {
+      await syncKelasJadwal(result.insertId, jadwalList);
+    }
     res.status(201).json({ success: true, message: 'Kelas berhasil ditambahkan', data: { id: result.insertId } });
   })
 );
@@ -2095,16 +2178,21 @@ app.put(
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     const nama_kelas = sanitizeStr(req.body.nama_kelas, 100);
-    const program_id = Number(req.body.program_id);
-    const guru_id = req.body.guru_id ? Number(req.body.guru_id) : null;
+    const program_id = Number(req.body.program_id) || 1;
+    const jadwalList = Array.isArray(req.body.jadwal_list) ? req.body.jadwal_list : [];
+    const firstJadwal = jadwalList[0] || {};
+    const guru_id = req.body.guru_id ? Number(req.body.guru_id) : firstJadwal.guru_id ? Number(firstJadwal.guru_id) : null;
     const { kategori, kapasitas: kapasitas_maksimal } = await resolveKategoriKapasitas(
       req.body.kategori,
-      req.body.kapasitas_maksimal
+      req.body.kapasitas_maksimal || 15
     );
-    const hari = sanitizeStr(req.body.hari, 80);
-    const jam_mulai = req.body.jam_mulai;
-    const jam_selesai = req.body.jam_selesai;
-    const ruangan = sanitizeStr(req.body.ruangan, 50) || 'Ruang A';
+    const hari =
+      sanitizeStr(req.body.hari, 80) ||
+      [...new Set(jadwalList.map((j) => sanitizeStr(j?.hari, 30)).filter(Boolean))].join(', ') ||
+      'Senin';
+    const jam_mulai = req.body.jam_mulai || firstJadwal.jam_mulai || '09:00';
+    const jam_selesai = req.body.jam_selesai || firstJadwal.jam_selesai || '10:30';
+    const ruangan = sanitizeStr(req.body.ruangan, 50) || sanitizeStr(firstJadwal.ruangan, 50) || 'Ruang 1';
     const tarif_honor =
       req.body.tarif_honor !== '' && req.body.tarif_honor != null && Number(req.body.tarif_honor) > 0
         ? Number(req.body.tarif_honor)
@@ -2113,13 +2201,17 @@ app.put(
       req.body.tarif_honor_batal !== '' && req.body.tarif_honor_batal != null
         ? Math.max(0, Number(req.body.tarif_honor_batal) || 0)
         : null;
+    const biaya_les = Math.max(0, Number(req.body.biaya_les) || 0);
     const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
 
     await pool.query(
-      `UPDATE kelas SET nama_kelas = ?, program_id = ?, guru_id = ?, kategori = ?, kapasitas_maksimal = ?, hari = ?, jam_mulai = ?, jam_selesai = ?, ruangan = ?, tarif_honor = ?, tarif_honor_batal = ?, status = ?
+      `UPDATE kelas SET nama_kelas = ?, program_id = ?, guru_id = ?, kategori = ?, kapasitas_maksimal = ?, hari = ?, jam_mulai = ?, jam_selesai = ?, ruangan = ?, tarif_honor = ?, tarif_honor_batal = ?, biaya_les = ?, status = ?
        WHERE id = ?`,
-      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal, status, id]
+      [nama_kelas, program_id, guru_id, kategori, kapasitas_maksimal, hari, jam_mulai, jam_selesai, ruangan, tarif_honor, tarif_honor_batal, biaya_les, status, id]
     );
+    if (Array.isArray(req.body.jadwal_list)) {
+      await syncKelasJadwal(id, jadwalList);
+    }
     res.json({ success: true, message: 'Data kelas berhasil diperbarui' });
   })
 );
@@ -2217,6 +2309,26 @@ app.get(
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
+
+    if (rows.length > 0) {
+      const kIds = rows.map((r) => r.id);
+      const [jadwalRows] = await pool.query(
+        `SELECT kj.*, g.nama AS nama_guru
+         FROM kelas_jadwal kj
+         LEFT JOIN karyawan_guru g ON g.id = kj.guru_id
+         WHERE kj.kelas_id IN (?)
+         ORDER BY FIELD(kj.hari, 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'), kj.jam_mulai ASC, kj.id ASC`,
+        [kIds]
+      );
+      const mapJadwal = {};
+      for (const j of jadwalRows) {
+        if (!mapJadwal[j.kelas_id]) mapJadwal[j.kelas_id] = [];
+        mapJadwal[j.kelas_id].push(j);
+      }
+      rows.forEach((r) => {
+        r.jadwal_list = mapJadwal[r.id] || [];
+      });
+    }
 
     sendPaginated(res, rows, countRow.total, page, limit);
   })
@@ -4118,6 +4230,33 @@ app.post(
 );
 
 app.get(
+  '/api/guru/honor-saya',
+  authMiddleware,
+  requireRole('guru'),
+  asyncHandler(async (req, res) => {
+    const guruId = req.user.guru_id;
+    const now = new Date();
+    const bulan = parseInt(req.query.bulan, 10) || now.getMonth() + 1;
+    const tahun = parseInt(req.query.tahun, 10) || now.getFullYear();
+    if (!guruId) {
+      return res.json({ success: true, data: { bulan, tahun, jumlah_pertemuan: 0, total_honor: 0, rincian_sesi: [] } });
+    }
+    const rincianSesi = await getRincianSesiTentor(guruId, bulan, tahun);
+    const totalHonor = rincianSesi.reduce((acc, s) => acc + Number(s.honor_nominal || 0), 0);
+    res.json({
+      success: true,
+      data: {
+        bulan,
+        tahun,
+        jumlah_pertemuan: rincianSesi.length,
+        total_honor: totalHonor,
+        rincian_sesi: rincianSesi,
+      },
+    });
+  })
+);
+
+app.get(
   '/api/gaji/register',
   authMiddleware,
   requireRole('owner', 'admin'),
@@ -4996,10 +5135,11 @@ app.post(
       return res.status(403).json({ success: false, message: 'Hanya Owner yang dapat membuat akun Owner' });
     }
 
+    const admin_level = role === 'admin' && req.body.admin_level === 'admin_2' ? 'admin_2' : 'admin_1';
     const hash = await bcrypt.hash(password, 10);
     const [result] = await pool.query(
-      'INSERT INTO users (nama, username, email, password_hash, role, no_hp, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [nama, username, email || null, hash, role, no_hp || null, 'aktif']
+      'INSERT INTO users (nama, username, email, password_hash, role, admin_level, no_hp, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [nama, username, email || null, hash, role, admin_level, no_hp || null, 'aktif']
     );
     if (role === 'guru' && req.body.guru_id) {
       await pool.query('UPDATE karyawan_guru SET user_id = ? WHERE id = ?', [result.insertId, Number(req.body.guru_id)]);
@@ -5021,8 +5161,10 @@ app.put(
     const status = req.body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
     const password = String(req.body.password || '');
 
-    const updates = ['nama = ?', 'email = ?', 'no_hp = ?', 'role = ?', 'status = ?'];
-    const params = [nama, email || null, no_hp || null, role, status];
+    const admin_level = role === 'admin' && req.body.admin_level === 'admin_2' ? 'admin_2' : 'admin_1';
+
+    const updates = ['nama = ?', 'email = ?', 'no_hp = ?', 'role = ?', 'admin_level = ?', 'status = ?'];
+    const params = [nama, email || null, no_hp || null, role, admin_level, status];
     if (password.length >= 4) {
       updates.push('password_hash = ?');
       params.push(await bcrypt.hash(password, 10));

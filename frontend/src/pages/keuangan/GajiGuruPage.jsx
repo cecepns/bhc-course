@@ -495,6 +495,13 @@ export function GajiGuruPage() {
                   value={prosesModal.total_bonus}
                   onChange={(e) => setProsesModal((m) => ({ ...m, total_bonus: Number(e.target.value) }))}
                 />
+                <input
+                  type="text"
+                  placeholder="Keterangan bonus (cth: Bonus rajin / transport)"
+                  className={`${inputClass} mt-1.5`}
+                  value={prosesModal.keterangan_bonus || ''}
+                  onChange={(e) => setProsesModal((m) => ({ ...m, keterangan_bonus: e.target.value }))}
+                />
               </FormField>
               <FormField label="Potongan / Kasbon (Rp)">
                 <input
@@ -503,6 +510,13 @@ export function GajiGuruPage() {
                   className={inputClass}
                   value={prosesModal.total_kasbon}
                   onChange={(e) => setProsesModal((m) => ({ ...m, total_kasbon: Number(e.target.value) }))}
+                />
+                <input
+                  type="text"
+                  placeholder="Keterangan potongan / kasbon"
+                  className={`${inputClass} mt-1.5`}
+                  value={prosesModal.keterangan_potongan || ''}
+                  onChange={(e) => setProsesModal((m) => ({ ...m, keterangan_potongan: e.target.value }))}
                 />
               </FormField>
             </div>

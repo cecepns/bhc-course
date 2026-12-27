@@ -51,6 +51,7 @@ export const API_ENDPOINTS = {
     CHECK_OUT: '/absensi-guru/check-out',
     LEADERBOARD: '/absensi-guru/leaderboard',
   },
+  GURU_HONOR_SAYA: '/guru/honor-saya',
   IZIN: {
     LIST: '/izin',
     STATUS: (id) => `/izin/${id}/status`,

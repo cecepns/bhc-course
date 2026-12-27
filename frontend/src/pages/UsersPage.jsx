@@ -25,7 +25,7 @@ export function UsersPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ nama: '', username: '', email: '', no_hp: '', role: 'ortu', guru_id: '', password: '', status: 'aktif' });
+  const [form, setForm] = useState({ nama: '', username: '', email: '', no_hp: '', role: 'ortu', admin_level: 'admin_1', guru_id: '', password: '', status: 'aktif' });
   const [saving, setSaving] = useState(false);
 
   const fetchList = useCallback(
@@ -93,7 +93,7 @@ export function UsersPage() {
             type="button"
             onClick={() => {
               setEditing(r);
-              setForm({ nama: r.nama, username: r.username, email: r.email || '', no_hp: r.no_hp || '', role: r.role, guru_id: r.guru_id || '', password: '', status: r.status });
+              setForm({ nama: r.nama, username: r.username, email: r.email || '', no_hp: r.no_hp || '', role: r.role, admin_level: r.admin_level || 'admin_1', guru_id: r.guru_id || '', password: '', status: r.status });
               setModalOpen(true);
             }}
             className="p-1.5 rounded-lg text-slate-500 hover:text-[#EA580C] hover:bg-amber-50"
@@ -210,6 +210,19 @@ export function UsersPage() {
                 ]}
               />
             </FormField>
+            {form.role === 'admin' && (
+              <FormField label="Level Admin">
+                <AppSelect
+                  value={form.admin_level || 'admin_1'}
+                  onChange={(val) => setForm((f) => ({ ...f, admin_level: val }))}
+                  options={[
+                    { value: 'admin_1', label: 'Admin 1 (Full Akses)' },
+                    { value: 'admin_2', label: 'Admin 2 (Khusus Siswa & Kelas)' },
+                  ]}
+                  isSearchable={false}
+                />
+              </FormField>
+            )}
             {form.role === 'guru' && (
               <div className="col-span-2">
                 <FormField label="Tautkan ke Data Tentor">
@@ -239,16 +252,24 @@ export function UsersPage() {
 export function ProfilPage() {
   const { user, refreshProfile } = useAuth();
   const [form, setForm] = useState({ nama: user?.nama || '', email: user?.email || '', no_hp: user?.no_hp || '', password: '' });
+  const [fotoFile, setFotoFile] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await requestPut(API_ENDPOINTS.AUTH.PROFILE, form);
+      const fd = new FormData();
+      fd.append('nama', form.nama);
+      fd.append('email', form.email || '');
+      fd.append('no_hp', form.no_hp || '');
+      if (form.password) fd.append('password', form.password);
+      if (fotoFile) fd.append('foto', fotoFile);
+      await requestPut(API_ENDPOINTS.AUTH.PROFILE, fd);
       await refreshProfile();
       toast.success('Profil berhasil diperbarui');
       setForm((f) => ({ ...f, password: '' }));
+      setFotoFile(null);
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -260,6 +281,14 @@ export function ProfilPage() {
     <Layout title="Profil Saya">
       <PageHeader title="Profil Akun" />
       <form onSubmit={handleSubmit} className="max-w-lg bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+        <FormField label="Foto Profil">
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => setFotoFile(e.target.files?.[0] || null)}
+            className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-[#EA580C] hover:file:bg-amber-100"
+          />
+        </FormField>
         <FormField label="Nama Lengkap" required>
           <input type="text" className={inputClass} value={form.nama} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} required />
         </FormField>

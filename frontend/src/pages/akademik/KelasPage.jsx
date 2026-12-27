@@ -15,18 +15,46 @@ import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
 import { formatJam, formatRupiah } from '@/utils/format';
 
+const HARI_OPTIONS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const MAPEL_OPTIONS = [
+  'Math',
+  'IPAS',
+  'B.Inggris',
+  'IPA',
+  'IPS',
+  'Fisika',
+  'Kimia',
+  'Biologi',
+  'Ekonomi',
+  'TKA',
+  'SNBT',
+  'All Mapel',
+];
+
+const EMPTY_JADWAL_ROW = {
+  hari: 'Senin',
+  jam_mulai: '15:30',
+  jam_selesai: '17:00',
+  mapel: 'Math',
+  ruangan: 'Ruang 1',
+  guru_id: '',
+  honor_khusus: '',
+};
+
 const INITIAL_FORM = {
   nama_kelas: '',
   program_id: '',
   guru_id: '',
   kategori: 'baca',
-  kapasitas_maksimal: 5,
-  hari: 'Senin, Rabu, Jumat',
+  kapasitas_maksimal: 15,
+  hari: 'Senin',
   jam_mulai: '09:00',
-  jam_selesai: '10:00',
-  ruangan: 'Ruang Ceria 1',
+  jam_selesai: '10:30',
+  ruangan: 'Ruang 1',
   tarif_honor: '',
   tarif_honor_batal: '',
+  biaya_les: '',
+  jadwal_list: [{ ...EMPTY_JADWAL_ROW }],
   status: 'aktif',
 };
 
@@ -99,9 +127,32 @@ export function KelasPage() {
       hari: r.hari,
       jam_mulai: formatJam(r.jam_mulai),
       jam_selesai: formatJam(r.jam_selesai),
-      ruangan: r.ruangan || '',
+      ruangan: r.ruangan || 'Ruang 1',
       tarif_honor: r.tarif_honor != null ? Number(r.tarif_honor) : '',
       tarif_honor_batal: r.tarif_honor_batal != null ? Number(r.tarif_honor_batal) : '',
+      biaya_les: r.biaya_les != null ? Number(r.biaya_les) : '',
+      jadwal_list:
+        Array.isArray(r.jadwal_list) && r.jadwal_list.length > 0
+          ? r.jadwal_list.map((j) => ({
+              hari: j.hari || 'Senin',
+              jam_mulai: formatJam(j.jam_mulai),
+              jam_selesai: formatJam(j.jam_selesai),
+              mapel: j.mapel || 'Math',
+              ruangan: j.ruangan || 'Ruang 1',
+              guru_id: j.guru_id || '',
+              honor_khusus: j.honor_khusus != null ? Number(j.honor_khusus) : '',
+            }))
+          : [
+              {
+                hari: r.hari || 'Senin',
+                jam_mulai: formatJam(r.jam_mulai),
+                jam_selesai: formatJam(r.jam_selesai),
+                mapel: 'Math',
+                ruangan: r.ruangan || 'Ruang 1',
+                guru_id: r.guru_id || '',
+                honor_khusus: r.tarif_honor != null ? Number(r.tarif_honor) : '',
+              },
+            ],
       status: r.status,
     });
     setModalOpen(true);
@@ -224,7 +275,7 @@ export function KelasPage() {
         onLimitChange={(l) => fetchList(1, l)}
       />
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Kelas' : 'Tambah Kelas'} size="md">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Kelas' : 'Tambah Kelas'} size="full">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Nama Kelas" required>
@@ -326,6 +377,16 @@ export function KelasPage() {
                 />
               </FormField>
             </div>
+            <FormField label="Biaya Les (Rp)">
+              <input
+                type="number"
+                min="0"
+                placeholder="Biaya les siswa"
+                className={inputClass}
+                value={form.biaya_les}
+                onChange={(e) => setForm((f) => ({ ...f, biaya_les: e.target.value }))}
+              />
+            </FormField>
             <FormField label="Honor Khusus Kelas / Sesi (Opsional)">
               <input
                 type="number"
@@ -346,6 +407,145 @@ export function KelasPage() {
                 onChange={(e) => setForm((f) => ({ ...f, tarif_honor_batal: e.target.value }))}
               />
             </FormField>
+          </div>
+
+          <div className="border border-slate-200 rounded-2xl p-3.5 space-y-2.5 bg-slate-50/50">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-slate-800">Jadwal, Mapel &amp; Tentor (Maks. 7 Pilihan)</p>
+                <p className="text-[11px] text-slate-500">Isi jadwal per hari agar 1 kelas dapat memiliki beberapa mapel &amp; tentor.</p>
+              </div>
+              {(form.jadwal_list || []).length < 7 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      jadwal_list: [...(f.jadwal_list || []), { ...EMPTY_JADWAL_ROW }],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-orange-200 text-[#EA580C] hover:bg-amber-50 text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Tambah Jadwal
+                </button>
+              )}
+            </div>
+            <div className="space-y-2 overflow-x-auto">
+              {(form.jadwal_list || []).map((row, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-slate-200 min-w-[720px]">
+                  <div className="col-span-2">
+                    <select
+                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                      value={row.hari}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], hari: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    >
+                      {HARI_OPTIONS.map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2 flex gap-1">
+                    <input
+                      type="time"
+                      className="w-full px-1.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                      value={row.jam_mulai}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], jam_mulai: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    />
+                    <input
+                      type="time"
+                      className="w-full px-1.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                      value={row.jam_selesai}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], jam_selesai: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <select
+                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                      value={row.mapel}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], mapel: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    >
+                      {MAPEL_OPTIONS.map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2">
+                    <input
+                      type="text"
+                      placeholder="Ruang 1"
+                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200"
+                      value={row.ruangan}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], ruangan: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <select
+                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                      value={row.guru_id}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], guru_id: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    >
+                      <option value="">Pilih Tentor...</option>
+                      {gurus.map((g) => (
+                        <option key={g.id} value={g.id}>{g.nama}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-1">
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Honor"
+                      className="w-full px-1.5 py-1.5 text-xs rounded-lg border border-slate-200"
+                      value={row.honor_khusus}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], honor_khusus: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-1 text-right">
+                    {(form.jadwal_list || []).length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = form.jadwal_list.filter((_, i) => i !== idx);
+                          setForm((f) => ({ ...f, jadwal_list: next }));
+                        }}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

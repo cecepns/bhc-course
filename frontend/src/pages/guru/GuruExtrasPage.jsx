@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, School, Clock, Users, ChevronRight } from 'lucide-react';
+import { Plus, School, Clock, Users, ChevronRight, Wallet } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable } from '@/components/DataTable';
@@ -32,6 +32,22 @@ export function GuruJadwalPage() {
   const [tanggalBelajar, setTanggalBelajar] = useState(new Date().toISOString().slice(0, 10));
   const [materiHariIni, setMateriHariIni] = useState('');
   const [siswaRows, setSiswaRows] = useState([]);
+  const [honorSaya, setHonorSaya] = useState(null);
+  const [sesiMode, setSesiMode] = useState('berjalan'); // 'berjalan' | 'cancel'
+  const [cancelForm, setCancelForm] = useState({
+    hari_pengganti: 'Sabtu',
+    tanggal_pengganti: new Date().toISOString().slice(0, 10),
+    jam_mulai: '09:00',
+    jam_selesai: '10:30',
+    ruangan: 'Ruang 1',
+    alasan: '',
+  });
+
+  useEffect(() => {
+    requestGet(API_ENDPOINTS.GURU_HONOR_SAYA)
+      .then((res) => setHonorSaya(res.data || null))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     requestGet(API_ENDPOINTS.KELAS.LIST, { limit: 100, guru_id: user?.guru_id || '' })
@@ -56,6 +72,7 @@ export function GuruJadwalPage() {
 
   const openKelasDetail = async (k) => {
     setSelectedKelas(k);
+    setSesiMode('berjalan');
     setTanggalBelajar(new Date().toISOString().slice(0, 10));
     setMateriHariIni('');
     setLoadingSiswa(true);
@@ -85,6 +102,33 @@ export function GuruJadwalPage() {
   const handleSimpanAbsensiKelas = async (e) => {
     e.preventDefault();
     if (!selectedKelas) return;
+    if (sesiMode === 'cancel') {
+      setSavingAbsen(true);
+      try {
+        const firstSiswa = siswaRows[0];
+        if (firstSiswa) {
+          await requestPost(API_ENDPOINTS.JADWAL_PENGGANTI.LIST, {
+            siswa_id: firstSiswa.siswa_id,
+            kelas_id: selectedKelas.id,
+            guru_id: user?.guru_id || selectedKelas.guru_id,
+            tanggal_asal: tanggalBelajar,
+            tanggal_pengganti: cancelForm.tanggal_pengganti,
+            hari_pengganti: cancelForm.hari_pengganti,
+            jam_mulai: cancelForm.jam_mulai,
+            jam_selesai: cancelForm.jam_selesai,
+            ruangan: cancelForm.ruangan,
+            alasan_tidak_masuk: cancelForm.alasan || 'Kelas Cancel / Diganti',
+          });
+        }
+        toast.success('Kelas Cancel & jadwal pengganti berhasil dicatat');
+        setSelectedKelas(null);
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      } finally {
+        setSavingAbsen(false);
+      }
+      return;
+    }
     if (!materiHariIni.trim()) {
       toast.error('Materi belajar wajib diisi');
       return;
@@ -120,6 +164,26 @@ export function GuruJadwalPage() {
         title="Jadwal Kelas & Mengajar"
         subtitle="Klik kartu kelas untuk mencatat tanggal belajar, materi, status kehadiran siswa, dan catatan tentor"
       />
+      {honorSaya && (
+        <div className="mb-5 bg-gradient-to-r from-amber-50 to-orange-50 border border-orange-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-[#EA580C] text-white flex items-center justify-center shrink-0">
+              <Wallet className="w-5 h-5" />
+            </span>
+            <div>
+              <p className="text-xs font-semibold text-slate-600">
+                Perkiraan Honor Bulan Ini ({NAMA_BULAN[(honorSaya.bulan || 1) - 1]} {honorSaya.tahun})
+              </p>
+              <p className="text-sm font-bold text-slate-900">
+                {honorSaya.jumlah_pertemuan} Pertemuan Selesai Mengajar
+              </p>
+            </div>
+          </div>
+          <p className="text-xl font-extrabold text-[#EA580C] tabular-nums">
+            {formatRupiah(honorSaya.total_honor)}
+          </p>
+        </div>
+      )}
       {loading ? (
         <div className="h-40 rounded-2xl bg-slate-200/70 animate-pulse" />
       ) : (
@@ -181,23 +245,105 @@ export function GuruJadwalPage() {
           <div className="h-32 rounded-xl bg-slate-100 animate-pulse" />
         ) : (
           <form onSubmit={handleSimpanAbsensiKelas} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField label="Tanggal Belajar" required>
-                <AppDatePicker value={tanggalBelajar} onChange={setTanggalBelajar} required />
-              </FormField>
-              <FormField label="Materi" required>
-                <input
-                  type="text"
-                  placeholder="Materi yang diajarkan hari ini..."
-                  className={inputClass}
-                  value={materiHariIni}
-                  onChange={(e) => setMateriHariIni(e.target.value)}
-                  required
-                />
-              </FormField>
+            <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setSesiMode('berjalan')}
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold ${
+                  sesiMode === 'berjalan' ? 'bg-[#EA580C] text-white' : 'text-slate-600'
+                }`}
+              >
+                Kelas Berjalan
+              </button>
+              <button
+                type="button"
+                onClick={() => setSesiMode('cancel')}
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold ${
+                  sesiMode === 'cancel' ? 'bg-rose-600 text-white' : 'text-slate-600'
+                }`}
+              >
+                Kelas Cancel / Diganti
+              </button>
             </div>
 
-            {siswaRows.length === 0 ? (
+            {sesiMode === 'cancel' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-rose-50/50 border border-rose-200 rounded-xl p-4">
+                <FormField label="Diganti Hari" required>
+                  <select
+                    className={inputClass}
+                    value={cancelForm.hari_pengganti}
+                    onChange={(e) => setCancelForm((f) => ({ ...f, hari_pengganti: e.target.value }))}
+                  >
+                    {['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((h) => (
+                      <option key={h} value={h}>{h}</option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="Tanggal Pengganti" required>
+                  <AppDatePicker
+                    value={cancelForm.tanggal_pengganti}
+                    onChange={(val) => setCancelForm((f) => ({ ...f, tanggal_pengganti: val }))}
+                    required
+                  />
+                </FormField>
+                <FormField label="Jam Mulai Pengganti" required>
+                  <input
+                    type="time"
+                    className={inputClass}
+                    value={cancelForm.jam_mulai}
+                    onChange={(e) => setCancelForm((f) => ({ ...f, jam_mulai: e.target.value }))}
+                    required
+                  />
+                </FormField>
+                <FormField label="Jam Selesai Pengganti" required>
+                  <input
+                    type="time"
+                    className={inputClass}
+                    value={cancelForm.jam_selesai}
+                    onChange={(e) => setCancelForm((f) => ({ ...f, jam_selesai: e.target.value }))}
+                    required
+                  />
+                </FormField>
+                <FormField label="Ruangan" required>
+                  <input
+                    type="text"
+                    className={inputClass}
+                    value={cancelForm.ruangan}
+                    onChange={(e) => setCancelForm((f) => ({ ...f, ruangan: e.target.value }))}
+                    required
+                  />
+                </FormField>
+                <FormField label="Alasan Cancel">
+                  <input
+                    type="text"
+                    placeholder="cth: Siswa berhalangan / tentor izin"
+                    className={inputClass}
+                    value={cancelForm.alasan}
+                    onChange={(e) => setCancelForm((f) => ({ ...f, alasan: e.target.value }))}
+                  />
+                </FormField>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField label="Tanggal Belajar" required>
+                    <AppDatePicker value={tanggalBelajar} onChange={setTanggalBelajar} required />
+                  </FormField>
+                  <FormField label="Materi" required>
+                    <input
+                      type="text"
+                      placeholder="Materi yang diajarkan hari ini..."
+                      className={inputClass}
+                      value={materiHariIni}
+                      onChange={(e) => setMateriHariIni(e.target.value)}
+                      required
+                    />
+                  </FormField>
+                </div>
+              </>
+            )}
+
+            {sesiMode === 'berjalan' && (siswaRows.length === 0 ? (
               <div className="py-8 text-center text-sm text-slate-400 border border-slate-200 rounded-xl">
                 <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
                 Belum ada siswa terdaftar di kelas ini.
@@ -252,7 +398,7 @@ export function GuruJadwalPage() {
                   </tbody>
                 </table>
               </div>
-            )}
+            ))}
 
             <div className="flex justify-end gap-2 pt-2">
               <button

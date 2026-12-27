@@ -11,20 +11,21 @@ function escapeHtml(str) {
 
 function getKopSuratHtml(settings = {}) {
   const logoUrl = `${window.location.origin}/logo.png`;
-  const nama = escapeHtml(settings.nama_lembaga || 'BHC COURSE').toUpperCase();
+  const nama = 'BRILLIANT HOUSE COURSE';
   const alamat = escapeHtml(
     settings.alamat_lembaga || 'Dusun Krajan, Blok C, RT.003/RW.024, Wonorejo, Kec. Kencong, Kab. Jember, Jawa Timur 68167'
   );
-  const wa = escapeHtml(settings.no_hp_lembaga || '0878-6836-5496');
+  const wa = escapeHtml(settings.wa_owner || settings.no_hp_lembaga || '0878-6836-5496');
 
   return `
     <div class="kop">
-      <img src="${logoUrl}" alt="Logo" class="kop-logo" />
+      <img src="${logoUrl}" alt="Logo Kiri" class="kop-logo" />
       <div class="kop-text">
         <div class="kop-title">${nama}</div>
         <div class="kop-sub">${alamat}</div>
         <div class="kop-sub">WhatsApp: ${wa}</div>
       </div>
+      <img src="${logoUrl}" alt="Logo Kanan" class="kop-logo" />
     </div>
   `;
 }
@@ -78,7 +79,7 @@ function openPrintIframe(documentTitle, bodyHtml) {
           border-radius: 10px;
           border: 1px solid #e2e8f0;
         }
-        .kop-text { flex: 1; text-align: center; padding-right: 64px; }
+        .kop-text { flex: 1; text-align: center; }
         .kop-title { font-size: 18px; font-weight: 800; color: #ea580c; letter-spacing: 0.4px; }
         .kop-sub { font-size: 11px; color: #475569; margin-top: 2px; }
         .doc-header { text-align: center; margin-bottom: 18px; }
@@ -575,7 +576,7 @@ export function printSlipGaji(slip, settings = {}) {
         <div class="sig-box">
           <div>Admin Keuangan,</div>
           <div class="sig-space"></div>
-          <div class="sig-name">BHC COURSE</div>
+          <div class="sig-name">${escapeHtml(settings.admin_keuangan_nama || slip.admin_keuangan_nama || 'Admin Keuangan')}</div>
         </div>
       </div>
     </div>
@@ -716,7 +717,7 @@ export function printCashflowHarianReport({ summary, rekap_harian = [] }, settin
         <div class="sig-box">
           <div>Mengetahui, Owner</div>
           <div class="sig-space"></div>
-          <div class="sig-name">BHC COURSE</div>
+          <div class="sig-name">${escapeHtml(settings.admin_keuangan_nama || slip.admin_keuangan_nama || 'Admin Keuangan')}</div>
         </div>
       </div>
     </div>

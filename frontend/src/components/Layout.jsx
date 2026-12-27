@@ -37,11 +37,12 @@ import {
   BookMarked,
   Tags,
   Clock,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { formatTanggalLengkap } from '@/utils/format';
+import { formatTanggalLengkap, getAssetUrl } from '@/utils/format';
 
-function getMenuConfig(role, menuSidebarGuru = {}) {
+function getMenuConfig(role, menuSidebarGuru = {}, adminLevel = 'admin_1') {
   if (role === 'guru') {
     const items = [
       { to: '/guru/absensi', label: 'Absensi GPS', icon: MapPin, key: 'absensi' },
@@ -84,13 +85,19 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
     ];
   }
 
+  const isAdmin2 = role === 'admin' && adminLevel === 'admin_2';
+
   const keuanganItems = [
     { to: '/keuangan/pembayaran', label: 'Pembayaran & Kuitansi', icon: Wallet },
     { to: '/keuangan/jatuh-tempo', label: 'Rekap Jatuh Tempo SPP', icon: CalendarClock },
     { to: '/keuangan/pengeluaran', label: 'Pengeluaran Unit', icon: Receipt },
     { to: '/keuangan/cashflow-harian', label: 'Cashflow Harian', icon: ArrowLeftRight },
-    { to: '/keuangan/gaji', label: 'Honor Tentor', icon: Calculator },
-    { to: '/keuangan/register-gaji', label: 'Riwayat Honor Tentor', icon: History },
+    ...(!isAdmin2
+      ? [
+          { to: '/keuangan/gaji', label: 'Honor Tentor', icon: Calculator },
+          { to: '/keuangan/register-gaji', label: 'Riwayat Honor Tentor', icon: History },
+        ]
+      : []),
     { to: '/keuangan/modul', label: 'Stok Modul & Piutang', icon: Package },
     { to: '/keuangan/target', label: 'Target Bulanan', icon: Target },
   ];
@@ -112,12 +119,13 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       collapsible: true,
       items: [
         { to: '/master/siswa', label: 'Siswa', icon: Users },
-        { to: '/master/guru', label: 'Data Tentor', icon: UserCheck },
-        { to: '/master/absensi-guru', label: 'Rekap Absensi Tentor', icon: MapPin },
-        { to: '/master/izin-guru', label: 'Pengajuan Izin Tentor', icon: FileCheck2 },
-        { to: '/master/program', label: 'Program & Biaya', icon: BookOpen },
-        { to: '/master/kategori', label: 'Kategori Program', icon: Tags },
-        { to: '/master/jenjang-mapel', label: 'Jenjang & Mapel', icon: BookMarked },
+        ...(!isAdmin2
+          ? [
+              { to: '/master/guru', label: 'Data Tentor', icon: UserCheck },
+              { to: '/master/absensi-guru', label: 'Rekap Absensi Tentor', icon: MapPin },
+              { to: '/master/izin-guru', label: 'Pengajuan Izin Tentor', icon: FileCheck2 },
+            ]
+          : []),
         { to: '/master/hari-libur', label: 'Hari Libur', icon: CalendarDays },
       ],
     },
@@ -125,14 +133,13 @@ function getMenuConfig(role, menuSidebarGuru = {}) {
       title: 'MANAJEMEN SISWA',
       collapsible: true,
       items: [
-        { to: '/akademik/jadwal', label: 'Jadwal & Kelas Kosong', icon: CalendarDays },
+        { to: '/akademik/jadwal', label: 'Kelas Cancel', icon: CalendarDays },
         { to: '/akademik/jadwal-pengganti', label: 'Jadwal Pengganti', icon: CalendarClock },
         { to: '/akademik/kelas', label: 'Data Kelas', icon: School },
         { to: '/akademik/absensi-siswa', label: 'Absensi Jam Siswa', icon: Clock },
         { to: '/akademik/monitor-harian', label: 'Monitor Harian', icon: ClipboardList },
         { to: '/akademik/perkembangan', label: 'Monthly Report Siswa', icon: FileBarChart2 },
         { to: '/akademik/materi-soal', label: 'Materi & Bank Soal', icon: NotebookPen },
-        { to: '/akademik/trial-class', label: 'Program Trial Class', icon: Sparkles },
         { to: '/akademik/leaderboard-guru', label: 'Leaderboard Tentor', icon: Trophy },
       ],
     },
@@ -182,7 +189,16 @@ export function Layout({ children, title }) {
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  const groups = getMenuConfig(user?.role, user?.menu_sidebar_guru);
+  const [menuSearch, setMenuSearch] = useState('');
+  const rawGroups = getMenuConfig(user?.role, user?.menu_sidebar_guru, user?.admin_level);
+  const groups = menuSearch.trim()
+    ? rawGroups
+        .map((g) => ({
+          ...g,
+          items: g.items.filter((it) => it.label.toLowerCase().includes(menuSearch.trim().toLowerCase())),
+        }))
+        .filter((g) => g.items.length > 0)
+    : rawGroups;
 
   const toggleGroup = (groupTitle) => {
     setOpenGroups((prev) => ({ ...prev, [groupTitle]: !prev[groupTitle] }));
@@ -248,12 +264,39 @@ export function Layout({ children, title }) {
 
         {/* User Info Mini */}
         {!collapsedDesktop && (
-          <div className="px-4 py-3.5 border-b border-white/15 bg-black/15">
-            <p className="text-sm font-semibold text-white truncate">{user?.nama}</p>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-100 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-black/20" />
-              {roleBadgeLabel}
-            </span>
+          <div className="px-4 py-3.5 border-b border-white/15 bg-black/15 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              {user?.foto ? (
+                <img
+                  src={getAssetUrl(user.foto)}
+                  alt={user?.nama}
+                  className="w-9 h-9 rounded-full object-cover border border-white/30 shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-white/20 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  {String(user?.nama || 'U').slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-white truncate">{user?.nama}</p>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-100">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-black/20" />
+                  {roleBadgeLabel}
+                </span>
+              </div>
+            </div>
+            {(user?.role === 'owner' || user?.role === 'admin') && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-amber-100/80 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={menuSearch}
+                  onChange={(e) => setMenuSearch(e.target.value)}
+                  placeholder="Cari menu..."
+                  className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-black/20 border border-white/15 text-xs text-white placeholder:text-amber-100/70 focus:outline-none focus:bg-black/30"
+                />
+              </div>
+            )}
           </div>
         )}
 
