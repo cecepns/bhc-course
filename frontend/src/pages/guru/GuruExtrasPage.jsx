@@ -112,15 +112,14 @@ export function GuruJadwalPage() {
             kelas_id: selectedKelas.id,
             guru_id: user?.guru_id || selectedKelas.guru_id,
             tanggal_asal: tanggalBelajar,
-            tanggal_pengganti: cancelForm.tanggal_pengganti,
-            hari_pengganti: cancelForm.hari_pengganti,
-            jam_mulai: cancelForm.jam_mulai,
-            jam_selesai: cancelForm.jam_selesai,
-            ruangan: cancelForm.ruangan,
-            alasan_tidak_masuk: cancelForm.alasan || 'Kelas Cancel / Diganti',
+            tanggal_pengganti: tanggalBelajar,
+            jam_mulai: selectedKelas.jam_mulai || '09:00',
+            jam_selesai: selectedKelas.jam_selesai || '10:30',
+            ruangan: selectedKelas.ruangan || 'Ruang 1',
+            alasan_tidak_masuk: cancelForm.alasan.trim() || 'Kelas Cancel',
           });
         }
-        toast.success('Kelas Cancel & jadwal pengganti berhasil dicatat');
+        toast.success('Laporan kelas cancel berhasil dikirim ke Owner/Admin');
         setSelectedKelas(null);
       } catch (err) {
         toast.error(getErrorMessage(err));
@@ -267,59 +266,18 @@ export function GuruJadwalPage() {
             </div>
 
             {sesiMode === 'cancel' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-rose-50/50 border border-rose-200 rounded-xl p-4">
-                <FormField label="Diganti Hari" required>
-                  <select
-                    className={inputClass}
-                    value={cancelForm.hari_pengganti}
-                    onChange={(e) => setCancelForm((f) => ({ ...f, hari_pengganti: e.target.value }))}
-                  >
-                    {['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((h) => (
-                      <option key={h} value={h}>{h}</option>
-                    ))}
-                  </select>
+              <div className="space-y-4 bg-rose-50/50 border border-rose-200 rounded-xl p-4">
+                <FormField label="Tanggal Kelas yang Cancel" required>
+                  <AppDatePicker value={tanggalBelajar} onChange={setTanggalBelajar} required />
                 </FormField>
-                <FormField label="Tanggal Pengganti" required>
-                  <AppDatePicker
-                    value={cancelForm.tanggal_pengganti}
-                    onChange={(val) => setCancelForm((f) => ({ ...f, tanggal_pengganti: val }))}
-                    required
-                  />
-                </FormField>
-                <FormField label="Jam Mulai Pengganti" required>
-                  <input
-                    type="time"
-                    className={inputClass}
-                    value={cancelForm.jam_mulai}
-                    onChange={(e) => setCancelForm((f) => ({ ...f, jam_mulai: e.target.value }))}
-                    required
-                  />
-                </FormField>
-                <FormField label="Jam Selesai Pengganti" required>
-                  <input
-                    type="time"
-                    className={inputClass}
-                    value={cancelForm.jam_selesai}
-                    onChange={(e) => setCancelForm((f) => ({ ...f, jam_selesai: e.target.value }))}
-                    required
-                  />
-                </FormField>
-                <FormField label="Ruangan" required>
-                  <input
-                    type="text"
-                    className={inputClass}
-                    value={cancelForm.ruangan}
-                    onChange={(e) => setCancelForm((f) => ({ ...f, ruangan: e.target.value }))}
-                    required
-                  />
-                </FormField>
-                <FormField label="Alasan Cancel">
-                  <input
-                    type="text"
-                    placeholder="cth: Siswa berhalangan / tentor izin"
+                <FormField label="Alasan Cancel" required>
+                  <textarea
+                    rows={3}
+                    placeholder="Tuliskan alasan kenapa kelas cancel (jadwal pengganti akan ditentukan oleh Owner/Admin)..."
                     className={inputClass}
                     value={cancelForm.alasan}
                     onChange={(e) => setCancelForm((f) => ({ ...f, alasan: e.target.value }))}
+                    required
                   />
                 </FormField>
               </div>
