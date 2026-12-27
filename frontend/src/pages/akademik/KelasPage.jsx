@@ -17,11 +17,13 @@ import { formatJam, formatRupiah } from '@/utils/format';
 
 const HARI_OPTIONS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const MAPEL_OPTIONS = [
-  'Math',
+  'Math SD / SMP',
   'IPAS',
   'B.Inggris',
   'IPA',
   'IPS',
+  'Math SMA',
+  'Matematika Tingkat Lanjut (MTL) SMA',
   'Fisika',
   'Kimia',
   'Biologi',
@@ -35,7 +37,7 @@ const EMPTY_JADWAL_ROW = {
   hari: 'Senin',
   jam_mulai: '15:30',
   jam_selesai: '17:00',
-  mapel: 'Math',
+  mapel: 'Math SD / SMP',
   ruangan: 'Ruang 1',
   guru_id: '',
   honor_khusus: '',
