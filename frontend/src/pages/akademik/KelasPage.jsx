@@ -59,7 +59,7 @@ const INITIAL_FORM = {
 };
 
 export function KelasPage() {
-  const { kategoriOptions, getKapasitasDefault, getKategoriLabel } = useKategoriProgram();
+  const getKategoriLabel = (k) => String(k || '').toUpperCase();
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
