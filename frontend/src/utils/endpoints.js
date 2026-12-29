@@ -34,6 +34,7 @@ export const API_ENDPOINTS = {
     LIST: '/kelas',
     DETAIL: (id) => `/kelas/${id}`,
     SISWA: (id) => `/kelas/${id}/siswa`,
+    BULK_DELETE: '/kelas/bulk-delete',
   },
   JADWAL: {
     LIST: '/jadwal',

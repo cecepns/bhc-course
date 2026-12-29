@@ -41,6 +41,8 @@ export const PROGRAM_BRANCH_OPTIONS = [
       { value: 'Privat SMA', label: 'Privat - SMA', kategori: 'privat', jenjang: 'SMA' },
       { value: 'Privat TKA', label: 'Privat - TKA', kategori: 'privat', jenjang: 'TKA' },
       { value: 'Privat SNBT', label: 'Privat - SNBT', kategori: 'privat', jenjang: 'SNBT' },
+      { value: 'Privat Olimpiade', label: 'Privat - Olimpiade', kategori: 'privat', jenjang: 'Olimpiade' },
+      { value: 'Privat Kedinasan', label: 'Privat - Kedinasan', kategori: 'privat', jenjang: 'Kedinasan' },
     ],
   },
   {
@@ -53,4 +55,27 @@ export const PROGRAM_BRANCH_OPTIONS = [
       { value: 'Regular SNBT', label: 'Regular - SNBT', kategori: 'regular', jenjang: 'SNBT' },
     ],
   },
+];
+
+export const MAPEL_OPTIONS = [
+  'Math SD / SMP',
+  'IPAS',
+  'B.Inggris',
+  'IPA',
+  'IPS',
+  'Math/MTL SMA',
+  'Math SMA',
+  'Matematika Tingkat Lanjut (MTL) SMA',
+  'Fisika',
+  'Kimia',
+  'Biologi',
+  'Ekonomi',
+  'TKA',
+  'SNBT',
+  'Speaking',
+  'Toefl',
+  'Speaking/Toefl',
+  'Story Telling',
+  'Basic English',
+  'All Mapel',
 ];

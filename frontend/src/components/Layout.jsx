@@ -133,7 +133,7 @@ function getMenuConfig(role, menuSidebarGuru = {}, adminLevel = 'admin_1') {
       title: 'MANAJEMEN SISWA',
       collapsible: true,
       items: [
-        { to: '/akademik/jadwal', label: 'Kelas Cancel', icon: CalendarDays },
+        { to: '/akademik/jadwal', label: 'Jadwal Kelas Berjalan', icon: CalendarDays },
         { to: '/akademik/jadwal-pengganti', label: 'Jadwal Pengganti', icon: CalendarClock },
         { to: '/akademik/kelas', label: 'Data Kelas', icon: School },
         { to: '/akademik/absensi-siswa', label: 'Absensi Jam Siswa', icon: Clock },

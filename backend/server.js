@@ -351,10 +351,16 @@ function ensureSchemaUpToDate() {
         { name: 'honor_nominal', definition: '`honor_nominal` DECIMAL(12,2) NULL AFTER `status_sesi`' },
       ]);
 
+      await ensureColumnsExist('kelas_jadwal', [
+        { name: 'keterangan', definition: '`keterangan` VARCHAR(120) NULL AFTER `mapel`' },
+        { name: 'biaya_les', definition: '`biaya_les` DECIMAL(12,2) NULL DEFAULT 0 AFTER `honor_khusus`' },
+      ]);
+
       await ensureColumnsExist('siswa', [
         { name: 'asal_sekolah', definition: '`asal_sekolah` VARCHAR(120) NULL AFTER `nama_ortu`' },
         { name: 'no_hp_siswa', definition: '`no_hp_siswa` VARCHAR(25) NULL AFTER `no_hp_ortu`' },
         { name: 'skema_bayar', definition: "`skema_bayar` ENUM('bulanan', 'per_pertemuan') NOT NULL DEFAULT 'bulanan' AFTER `spp_nominal`" },
+        { name: 'mapel_pilihan_json', definition: '`mapel_pilihan_json` TEXT NULL AFTER `program_pilihan_json`' },
       ]);
 
       await pool.query(
@@ -1138,10 +1144,17 @@ app.post(
     const [[seq]] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM siswa');
     const nis = sanitizeStr(req.body.nis, 40) || `AHE-${new Date().getFullYear()}-${String(seq.nextId).padStart(3, '0')}`;
 
+    const mapel_pilihan_json = Array.isArray(req.body.mapel_pilihan)
+      ? JSON.stringify(req.body.mapel_pilihan)
+      : req.body.mapel_pilihan_json || null;
+    const program_pilihan_json = Array.isArray(req.body.program_pilihan)
+      ? JSON.stringify(req.body.program_pilihan)
+      : req.body.program_pilihan_json || null;
+
     const [result] = await pool.query(
       `INSERT INTO siswa
-       (nis, nama_siswa, nama_panggilan, tanggal_lahir, jenis_kelamin, program_id, kelas_id, ortu_user_id, nama_ortu, asal_sekolah, no_hp_ortu, no_hp_siswa, alamat, tanggal_mulai, tanggal_jatuh_tempo, spp_nominal, skema_bayar, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (nis, nama_siswa, nama_panggilan, tanggal_lahir, jenis_kelamin, program_id, kelas_id, ortu_user_id, nama_ortu, asal_sekolah, no_hp_ortu, no_hp_siswa, alamat, tanggal_mulai, tanggal_jatuh_tempo, spp_nominal, skema_bayar, program_pilihan_json, mapel_pilihan_json, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         nis,
         nama_siswa,
@@ -1160,6 +1173,8 @@ app.post(
         tanggal_jatuh_tempo,
         spp_nominal,
         skema_bayar,
+        program_pilihan_json,
+        mapel_pilihan_json,
         status,
       ]
     );
@@ -1236,11 +1251,18 @@ app.put(
       }
     }
 
+    const mapel_pilihan_json = Array.isArray(req.body.mapel_pilihan)
+      ? JSON.stringify(req.body.mapel_pilihan)
+      : existing[0].mapel_pilihan_json || null;
+    const program_pilihan_json = Array.isArray(req.body.program_pilihan)
+      ? JSON.stringify(req.body.program_pilihan)
+      : existing[0].program_pilihan_json || null;
+
     await pool.query(
       `UPDATE siswa SET
         nama_siswa = ?, nama_panggilan = ?, tanggal_lahir = ?, jenis_kelamin = ?,
         program_id = ?, kelas_id = ?, ortu_user_id = ?, nama_ortu = ?, asal_sekolah = ?, no_hp_ortu = ?, no_hp_siswa = ?,
-        alamat = ?, tanggal_mulai = ?, tanggal_jatuh_tempo = ?, spp_nominal = ?, skema_bayar = ?, status = ?
+        alamat = ?, tanggal_mulai = ?, tanggal_jatuh_tempo = ?, spp_nominal = ?, skema_bayar = ?, program_pilihan_json = ?, mapel_pilihan_json = ?, status = ?
        WHERE id = ?`,
       [
         nama_siswa,
@@ -1259,6 +1281,8 @@ app.put(
         tanggal_jatuh_tempo,
         spp_nominal,
         skema_bayar,
+        program_pilihan_json,
+        mapel_pilihan_json,
         status,
         id,
       ]
@@ -2126,16 +2150,18 @@ async function syncKelasJadwal(kelasId, jadwalList) {
     const jam_selesai = normalizeSqlTime(j?.jam_selesai);
     if (!hari || !jam_mulai || !jam_selesai) continue;
     const mapel = sanitizeStr(j?.mapel, 80) || null;
+    const keterangan = sanitizeStr(j?.keterangan, 120) || null;
     const ruangan = sanitizeStr(j?.ruangan, 50) || 'Ruang 1';
     const guru_id = j?.guru_id ? Number(j.guru_id) : null;
     const honor_khusus =
       j?.honor_khusus !== '' && j?.honor_khusus != null && Number(j.honor_khusus) > 0
         ? Number(j.honor_khusus)
         : null;
+    const biaya_les = Math.max(0, Number(j?.biaya_les) || 0);
     await pool.query(
-      `INSERT INTO kelas_jadwal (kelas_id, hari, jam_mulai, jam_selesai, mapel, ruangan, guru_id, honor_khusus)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [kelasId, hari, jam_mulai, jam_selesai, mapel, ruangan, guru_id, honor_khusus]
+      `INSERT INTO kelas_jadwal (kelas_id, hari, jam_mulai, jam_selesai, mapel, keterangan, ruangan, guru_id, honor_khusus, biaya_les)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [kelasId, hari, jam_mulai, jam_selesai, mapel, keterangan, ruangan, guru_id, honor_khusus, biaya_les]
     );
   }
 }
@@ -2229,6 +2255,24 @@ app.put(
       await syncKelasJadwal(id, jadwalList);
     }
     res.json({ success: true, message: 'Data kelas berhasil diperbarui' });
+  })
+);
+
+app.post(
+  '/api/kelas/bulk-delete',
+  authMiddleware,
+  requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (req.body.all === true) {
+      await pool.query('DELETE FROM kelas');
+      return res.json({ success: true, message: 'Semua data kelas berhasil dihapus' });
+    }
+    if (ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Tidak ada kelas yang dipilih' });
+    }
+    await pool.query('DELETE FROM kelas WHERE id IN (?)', [ids]);
+    res.json({ success: true, message: `${ids.length} kelas berhasil dihapus` });
   })
 );
 

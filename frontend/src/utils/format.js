@@ -89,6 +89,17 @@ export function toTitleCaseName(str) {
     .replace(/\b([a-z\u00C0-\u024F])/g, (char) => char.toUpperCase());
 }
 
+export function formatRibuanInput(val) {
+  const digits = String(val ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('id-ID');
+}
+
+export function parseRibuanInput(val) {
+  const digits = String(val ?? '').replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
+}
+
 export function haversineDistance(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const R = 6371000;

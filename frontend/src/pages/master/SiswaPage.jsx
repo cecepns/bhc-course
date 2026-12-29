@@ -11,10 +11,10 @@ import { FormField, inputClass } from '@/components/FormField';
 import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
 import { AppDatePicker } from '@/components/AppDatePicker';
 import { useDebounce } from '@/hooks/useDebounce';
-import { PROGRAM_BRANCH_OPTIONS } from '@/utils/options';
+import { MAPEL_OPTIONS, PROGRAM_BRANCH_OPTIONS } from '@/utils/options';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
-import { formatRupiah, formatTanggal, toTitleCaseName } from '@/utils/format';
+import { formatRibuanInput, formatRupiah, formatTanggal, parseRibuanInput, toTitleCaseName } from '@/utils/format';
 
 const INITIAL_FORM = {
   nama_siswa: '',
@@ -22,6 +22,8 @@ const INITIAL_FORM = {
   tanggal_lahir: '',
   jenis_kelamin: 'L',
   program_id: '',
+  program_pilihan: [],
+  mapel_pilihan: [],
   kelas_id: '',
   kelas_ids: [],
   ortu_user_id: '',
@@ -128,6 +130,22 @@ export function SiswaPage() {
       jenis_kelamin: row.jenis_kelamin || 'L',
       program_id: row.program_id || '',
       program_nama: row.nama_program || '',
+      program_pilihan: (() => {
+        try {
+          const parsed = JSON.parse(row.program_pilihan_json || '[]');
+          return Array.isArray(parsed) ? parsed : row.nama_program ? [row.nama_program] : [];
+        } catch {
+          return row.nama_program ? [row.nama_program] : [];
+        }
+      })(),
+      mapel_pilihan: (() => {
+        try {
+          const parsed = JSON.parse(row.mapel_pilihan_json || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      })(),
       kelas_id: row.kelas_id || '',
       kelas_ids: existingKelasIds,
       ortu_user_id: row.ortu_user_id || '',
@@ -147,7 +165,7 @@ export function SiswaPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.nama_siswa || (!form.program_id && !form.program_nama) || !form.no_hp_siswa) {
+    if (!form.nama_siswa || (!form.program_id && !form.program_nama && !(form.program_pilihan || []).length) || !form.no_hp_siswa) {
       toast.error('Nama siswa, program, dan No WhatsApp Siswa wajib diisi');
       return;
     }
@@ -397,30 +415,33 @@ export function SiswaPage() {
                 onChange={(val) => setForm((f) => ({ ...f, tanggal_lahir: val }))}
               />
             </FormField>
-            <FormField label="Program Belajar" required>
-              <select
-                className={inputClass}
-                value={form.program_nama || ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const isPrivat = val.toLowerCase().startsWith('privat');
+            <FormField label="Program Belajar (Bisa Lebih dari 1)" required>
+              <AppSelect
+                isMulti
+                value={form.program_pilihan}
+                placeholder="Pilih 1 atau beberapa program..."
+                options={PROGRAM_BRANCH_OPTIONS.flatMap((g) => g.options)}
+                onChange={(vals) => {
+                  const list = Array.isArray(vals) ? vals : [];
+                  const first = list[0] || '';
+                  const isPrivat = first.toLowerCase().startsWith('privat');
                   setForm((f) => ({
                     ...f,
-                    program_nama: val,
-                    skema_bayar: isPrivat ? 'per_pertemuan' : 'bulanan',
+                    program_pilihan: list,
+                    program_nama: first,
+                    skema_bayar: first ? (isPrivat ? 'per_pertemuan' : 'bulanan') : f.skema_bayar,
                   }));
                 }}
-                required
-              >
-                <option value="">Pilih Program...</option>
-                {PROGRAM_BRANCH_OPTIONS.map((grp) => (
-                  <optgroup key={grp.label} label={grp.label}>
-                    {grp.options.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+              />
+            </FormField>
+            <FormField label="Mapel yang Diikuti (Opsional, Bisa > 1)">
+              <AppSelect
+                isMulti
+                value={form.mapel_pilihan}
+                placeholder="Pilih mapel..."
+                options={MAPEL_OPTIONS.map((m) => ({ value: m, label: m }))}
+                onChange={(vals) => setForm((f) => ({ ...f, mapel_pilihan: Array.isArray(vals) ? vals : [] }))}
+              />
             </FormField>
             <FormField label="Kelas yang Diikuti (Bisa Lebih dari 1)">
               <AppSelect
@@ -431,13 +452,22 @@ export function SiswaPage() {
                   value: Number(k.id),
                   label: `${k.nama_kelas} (${k.terisi}/${k.kapasitas_maksimal})`,
                 }))}
-                onChange={(vals) =>
+                onChange={(vals) => {
+                  const selectedIds = Array.isArray(vals) ? vals : [];
+                  const autoBiaya = classes
+                    .filter((c) => selectedIds.includes(Number(c.id)))
+                    .reduce((acc, c) => {
+                      const jList = Array.isArray(c.jadwal_list) ? c.jadwal_list : [];
+                      const sumJadwal = jList.reduce((s, j) => s + Number(j.biaya_les || 0), 0);
+                      return acc + (sumJadwal > 0 ? sumJadwal : Number(c.biaya_les || 0));
+                    }, 0);
                   setForm((f) => ({
                     ...f,
-                    kelas_ids: Array.isArray(vals) ? vals : [],
-                    kelas_id: Array.isArray(vals) && vals.length > 0 ? vals[0] : '',
-                  }))
-                }
+                    kelas_ids: selectedIds,
+                    kelas_id: selectedIds.length > 0 ? selectedIds[0] : '',
+                    spp_nominal: autoBiaya > 0 ? autoBiaya : f.spp_nominal,
+                  }));
+                }}
               />
             </FormField>
             <FormField label="Asal Sekolah">
@@ -511,11 +541,11 @@ export function SiswaPage() {
             </FormField>
             <FormField label="Total Biaya Les (Rp)" required>
               <input
-                type="number"
-                placeholder="Masukkan nominal biaya les..."
+                type="text"
+                placeholder="Otomatis dari kelas atau isi manual..."
                 className={inputClass}
-                value={form.spp_nominal}
-                onChange={(e) => setForm((f) => ({ ...f, spp_nominal: e.target.value }))}
+                value={formatRibuanInput(form.spp_nominal)}
+                onChange={(e) => setForm((f) => ({ ...f, spp_nominal: parseRibuanInput(e.target.value) }))}
                 required
               />
             </FormField>

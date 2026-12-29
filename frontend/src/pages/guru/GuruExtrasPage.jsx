@@ -52,7 +52,28 @@ export function GuruJadwalPage() {
   useEffect(() => {
     requestGet(API_ENDPOINTS.KELAS.LIST, { limit: 100, guru_id: user?.guru_id || '' })
       .then((res) => {
-        const sorted = [...(res.data || [])].sort((a, b) => {
+        const expanded = [];
+        for (const k of res.data || []) {
+          const jList = Array.isArray(k.jadwal_list) && k.jadwal_list.length > 0 ? k.jadwal_list : null;
+          if (jList) {
+            for (const j of jList) {
+              if (user?.guru_id && j.guru_id && Number(j.guru_id) !== Number(user.guru_id)) continue;
+              expanded.push({
+                ...k,
+                _jadwalId: j.id,
+                hari: j.hari || k.hari,
+                jam_mulai: j.jam_mulai || k.jam_mulai,
+                jam_selesai: j.jam_selesai || k.jam_selesai,
+                ruangan: j.ruangan || k.ruangan,
+                mapel: j.mapel || '',
+                keterangan_jadwal: j.keterangan || '',
+              });
+            }
+          } else {
+            expanded.push(k);
+          }
+        }
+        const sorted = expanded.sort((a, b) => {
           const timeDiff = String(a.jam_mulai || '').localeCompare(String(b.jam_mulai || ''));
           if (timeDiff !== 0) return timeDiff;
           return Number(a.id) - Number(b.id);
@@ -198,7 +219,7 @@ export function GuruJadwalPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {group.items.map((k) => (
                   <button
-                    key={`${group.day}-${k.id}`}
+                    key={`${group.day}-${k.id}-${k._jadwalId || 'main'}`}
                     type="button"
                     onClick={() => openKelasDetail(k)}
                     className="text-left bg-white rounded-2xl border border-slate-200/80 hover:border-orange-300 hover:shadow-md p-5 shadow-xs space-y-3 transition-all"
@@ -215,7 +236,11 @@ export function GuruJadwalPage() {
                           <School className="w-4 h-4 text-[#EA580C]" />
                           {k.nama_kelas}
                         </h3>
-                        <p className="text-xs text-slate-500 mt-0.5">{k.nama_program}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {k.nama_program}
+                          {k.mapel ? ` • ${k.mapel}` : ''}
+                          {k.keterangan_jadwal ? ` (${k.keterangan_jadwal})` : ''}
+                        </p>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
                     </div>

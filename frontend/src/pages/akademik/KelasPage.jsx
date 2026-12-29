@@ -8,38 +8,24 @@ import { Modal } from '@/components/Modal';
 import { StatusBadge } from '@/components/StatusBadge';
 import { confirmToast } from '@/components/ConfirmToast';
 import { FormField, inputClass } from '@/components/FormField';
-import { AppSelect, AsyncApiSelect } from '@/components/AppSelect';
-import { PROGRAM_BRANCH_OPTIONS } from '@/utils/options';
+import { AppSelect } from '@/components/AppSelect';
+import { MAPEL_OPTIONS, PROGRAM_BRANCH_OPTIONS } from '@/utils/options';
 import { useDebounce } from '@/hooks/useDebounce';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getErrorMessage, requestDelete, requestGet, requestPost, requestPut } from '@/utils/request';
-import { formatJam, formatRupiah } from '@/utils/format';
+import { formatJam, formatRibuanInput, formatRupiah, parseRibuanInput } from '@/utils/format';
 
 const HARI_OPTIONS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-const MAPEL_OPTIONS = [
-  'Math SD / SMP',
-  'IPAS',
-  'B.Inggris',
-  'IPA',
-  'IPS',
-  'Math SMA',
-  'Matematika Tingkat Lanjut (MTL) SMA',
-  'Fisika',
-  'Kimia',
-  'Biologi',
-  'Ekonomi',
-  'TKA',
-  'SNBT',
-  'All Mapel',
-];
 
 const EMPTY_JADWAL_ROW = {
   hari: 'Senin',
   jam_mulai: '15:30',
   jam_selesai: '17:00',
   mapel: 'Math SD / SMP',
+  keterangan: '',
   ruangan: 'Ruang 1',
   guru_id: '',
+  biaya_les: '',
   honor_khusus: '',
 };
 
@@ -82,7 +68,10 @@ export function KelasPage() {
         requestGet(API_ENDPOINTS.GURU.LIST, { limit: 100, status: 'aktif' }),
       ]);
       setPrograms(pRes.data || []);
-      setGurus(gRes.data || []);
+      const sortedGurus = [...(gRes.data || [])].sort((a, b) =>
+        String(a.nama || '').localeCompare(String(b.nama || ''), 'id')
+      );
+      setGurus(sortedGurus);
     } catch {
       // Ignore
     }
@@ -123,6 +112,7 @@ export function KelasPage() {
     setForm({
       nama_kelas: r.nama_kelas,
       program_id: r.program_id,
+      program_nama: r.nama_program || '',
       guru_id: r.guru_id || '',
       kategori: r.kategori,
       kapasitas_maksimal: r.kapasitas_maksimal,
@@ -139,9 +129,11 @@ export function KelasPage() {
               hari: j.hari || 'Senin',
               jam_mulai: formatJam(j.jam_mulai),
               jam_selesai: formatJam(j.jam_selesai),
-              mapel: j.mapel || 'Math',
+              mapel: j.mapel || 'Math SD / SMP',
+              keterangan: j.keterangan || '',
               ruangan: j.ruangan || 'Ruang 1',
               guru_id: j.guru_id || '',
+              biaya_les: j.biaya_les != null ? Number(j.biaya_les) : '',
               honor_khusus: j.honor_khusus != null ? Number(j.honor_khusus) : '',
             }))
           : [
@@ -149,9 +141,11 @@ export function KelasPage() {
                 hari: r.hari || 'Senin',
                 jam_mulai: formatJam(r.jam_mulai),
                 jam_selesai: formatJam(r.jam_selesai),
-                mapel: 'Math',
+                mapel: 'Math SD / SMP',
+                keterangan: '',
                 ruangan: r.ruangan || 'Ruang 1',
                 guru_id: r.guru_id || '',
+                biaya_les: r.biaya_les != null ? Number(r.biaya_les) : '',
                 honor_khusus: r.tarif_honor != null ? Number(r.tarif_honor) : '',
               },
             ],
@@ -254,14 +248,36 @@ export function KelasPage() {
       <PageHeader
         title="Data Kelas"
         actions={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
-          >
-            <Plus className="w-4 h-4" />
-            Tambah Kelas
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {rows.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  confirmToast({
+                    title: 'Hapus Semua Kelas',
+                    message: 'Yakin ingin menghapus semua data kelas?',
+                    onConfirm: async () => {
+                      await requestPost(API_ENDPOINTS.KELAS.BULK_DELETE, { all: true });
+                      toast.success('Semua kelas dihapus');
+                      fetchList(1, pagination.limit);
+                    },
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-semibold"
+              >
+                <Trash2 className="w-4 h-4" />
+                Hapus Semua
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-semibold"
+            >
+              <Plus className="w-4 h-4" />
+              Tambah Kelas
+            </button>
+          </div>
         }
       />
 
@@ -315,26 +331,6 @@ export function KelasPage() {
                 ))}
               </select>
             </FormField>
-            <FormField label="Biaya Les (Rp)">
-              <input
-                type="number"
-                min="0"
-                placeholder="Biaya les siswa"
-                className={inputClass}
-                value={form.biaya_les}
-                onChange={(e) => setForm((f) => ({ ...f, biaya_les: e.target.value }))}
-              />
-            </FormField>
-            <FormField label="Honor Khusus Kelas / Sesi (Opsional)">
-              <input
-                type="number"
-                min="0"
-                placeholder="Kosongkan untuk ikut tarif jenjang tentor"
-                className={inputClass}
-                value={form.tarif_honor}
-                onChange={(e) => setForm((f) => ({ ...f, tarif_honor: e.target.value }))}
-              />
-            </FormField>
             <FormField label="Honor Jika Siswa Tdk Hadir (Opsional)">
               <input
                 type="number"
@@ -350,42 +346,36 @@ export function KelasPage() {
           <div className="border border-slate-200 rounded-2xl p-3.5 space-y-2.5 bg-slate-50/50">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-slate-800">Jadwal, Mapel &amp; Tentor (Maks. 7 Pilihan)</p>
+                <p className="text-xs font-bold text-slate-800">Jadwal, Mapel, Keterangan, Biaya Les &amp; Tentor</p>
                 <p className="text-[11px] text-slate-500">Isi jadwal per hari agar 1 kelas dapat memiliki beberapa mapel &amp; tentor.</p>
               </div>
-              {(form.jadwal_list || []).length < 7 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm((f) => ({
-                      ...f,
-                      jadwal_list: [...(f.jadwal_list || []), { ...EMPTY_JADWAL_ROW }],
-                    }))
-                  }
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-orange-200 text-[#EA580C] hover:bg-amber-50 text-xs font-semibold"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Tambah Jadwal
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    jadwal_list: [...(f.jadwal_list || []), { ...EMPTY_JADWAL_ROW }],
+                  }))
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-orange-200 text-[#EA580C] hover:bg-amber-50 text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Tambah Jadwal
+              </button>
             </div>
             <div className="space-y-2 overflow-x-auto">
               {(form.jadwal_list || []).map((row, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-slate-200 min-w-[720px]">
+                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-slate-200 min-w-[920px]">
                   <div className="col-span-2">
-                    <select
-                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                    <AppSelect
                       value={row.hari}
-                      onChange={(e) => {
+                      options={HARI_OPTIONS.map((h) => ({ value: h, label: h }))}
+                      onChange={(val) => {
                         const next = [...form.jadwal_list];
-                        next[idx] = { ...next[idx], hari: e.target.value };
+                        next[idx] = { ...next[idx], hari: val };
                         setForm((f) => ({ ...f, jadwal_list: next }));
                       }}
-                    >
-                      {HARI_OPTIONS.map((h) => (
-                        <option key={h} value={h}>{h}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div className="col-span-2 flex gap-1">
                     <input
@@ -410,21 +400,30 @@ export function KelasPage() {
                     />
                   </div>
                   <div className="col-span-2">
-                    <select
-                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                    <AppSelect
                       value={row.mapel}
-                      onChange={(e) => {
+                      options={MAPEL_OPTIONS.map((m) => ({ value: m, label: m }))}
+                      onChange={(val) => {
                         const next = [...form.jadwal_list];
-                        next[idx] = { ...next[idx], mapel: e.target.value };
+                        next[idx] = { ...next[idx], mapel: val };
                         setForm((f) => ({ ...f, jadwal_list: next }));
                       }}
-                    >
-                      {MAPEL_OPTIONS.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
-                  <div className="col-span-2">
+                  <div className="col-span-1">
+                    <input
+                      type="text"
+                      placeholder="Ket (TKA Math)"
+                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200"
+                      value={row.keterangan || ''}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], keterangan: e.target.value };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-1">
                     <input
                       type="text"
                       placeholder="Ruang 1"
@@ -438,36 +437,42 @@ export function KelasPage() {
                     />
                   </div>
                   <div className="col-span-2">
-                    <select
-                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
-                      value={row.guru_id}
-                      onChange={(e) => {
+                    <AppSelect
+                      value={row.guru_id ? Number(row.guru_id) : ''}
+                      placeholder="Tentor..."
+                      options={gurus.map((g) => ({ value: Number(g.id), label: g.nama }))}
+                      onChange={(val) => {
                         const next = [...form.jadwal_list];
-                        next[idx] = { ...next[idx], guru_id: e.target.value };
-                        setForm((f) => ({ ...f, jadwal_list: next }));
-                      }}
-                    >
-                      <option value="">Pilih Tentor...</option>
-                      {gurus.map((g) => (
-                        <option key={g.id} value={g.id}>{g.nama}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="col-span-1">
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Honor"
-                      className="w-full px-1.5 py-1.5 text-xs rounded-lg border border-slate-200"
-                      value={row.honor_khusus}
-                      onChange={(e) => {
-                        const next = [...form.jadwal_list];
-                        next[idx] = { ...next[idx], honor_khusus: e.target.value };
+                        next[idx] = { ...next[idx], guru_id: val };
                         setForm((f) => ({ ...f, jadwal_list: next }));
                       }}
                     />
                   </div>
-                  <div className="col-span-1 text-right">
+                  <div className="col-span-1">
+                    <input
+                      type="text"
+                      placeholder="Biaya Les"
+                      className="w-full px-1.5 py-1.5 text-xs rounded-lg border border-slate-200 tabular-nums"
+                      value={formatRibuanInput(row.biaya_les)}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], biaya_les: parseRibuanInput(e.target.value) };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-1 flex items-center gap-1">
+                    <input
+                      type="text"
+                      placeholder="Honor"
+                      className="w-full px-1.5 py-1.5 text-xs rounded-lg border border-slate-200 tabular-nums"
+                      value={formatRibuanInput(row.honor_khusus)}
+                      onChange={(e) => {
+                        const next = [...form.jadwal_list];
+                        next[idx] = { ...next[idx], honor_khusus: parseRibuanInput(e.target.value) };
+                        setForm((f) => ({ ...f, jadwal_list: next }));
+                      }}
+                    />
                     {(form.jadwal_list || []).length > 1 && (
                       <button
                         type="button"
@@ -475,7 +480,7 @@ export function KelasPage() {
                           const next = form.jadwal_list.filter((_, i) => i !== idx);
                           setForm((f) => ({ ...f, jadwal_list: next }));
                         }}
-                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
